@@ -82,6 +82,42 @@ Use `Logo = "@Brand"` on a window or `Icon = "@Brand"` on controls and the water
 - Automatic rendering keeps the GUI mounted after a draw exception and retries on the next frame. Repeated failures slow retries to at most one per second. The UI can remain partially drawn until the failing operation succeeds. Manual `Step()` calls still propagate errors to the caller.
 - `GetRenderErrors()` returns a copy of the two most recent distinct automatic render tracebacks, newest first. The next `Start()` clears them. Console warnings are limited to two distinct errors per ten seconds.
 
+## Embedded components
+
+Open Main → Extensions in the preview to try both components. Use stable IDs inside a window, section or row.
+
+```luau
+Vanta.Viewport("Preview", {
+    Model = workspace:FindFirstChild("Showcase"),
+    Height = 240,
+    Rotate = 24,
+    Drag = true,
+    Zoom = 1.1,
+})
+```
+
+The viewport clones an Archivable Model or BasePart, strips scripts and fits a camera to the copy. A missing model clears the view. Change Model or increment Revision to refresh the snapshot. Rotate accepts degrees per second or true for 24. Drag defaults to true. Pitch, Yaw and FOV use degrees. A Camera CFrame overrides orbit controls. Customize Ambient, LightColor, LightDirection and background Color. The result exposes the ViewportFrame as Instance and its WorldModel as Value.
+
+```luau
+local function mount(frame, context)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.fromScale(1, 1)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = Color3.fromHex("EEEEF0")
+    label.Parent = frame
+    context.Label = label
+end
+
+local function update(frame, context, options)
+    context.Label.Text = options.Caption
+end
+
+-- Inside the draw callback
+Vanta.Custom("Clock", { Height = 32, Mount = mount, Caption = os.date("%H:%M:%S") }, update)
+```
+
+Mount runs once per mounted frame and may return a cleanup function for external connections. The optional update callback runs on every draw with the frame, its persistent context and current options. The result exposes the frame as Instance and context as Value. Removing the component, hiding the window until its contents unmount, or calling Shutdown releases the frame and context. Use Vanta.State for values that must survive remounting.
+
 ## Windows and layout
 
 Functions use `(id, options, body)` for scopes and `(id, options)` for leaf widgets unless specified. Body is a function that declares children.

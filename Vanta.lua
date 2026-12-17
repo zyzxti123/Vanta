@@ -92,215 +92,145 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 
     local function RegisterAtlas(asset: number, entries: string): ()
         local index = 1
-        for name in entries:gmatch("%S+") do
+        -- An uppercase prefix stores the number of characters shared with the previous name (A = 1).
+        local previous = ""
+        for token in entries:gmatch("%S+") do
+            local prefix = string.byte(token) - 64
+            local name = if prefix >= 1 and prefix <= 26 then previous:sub(1, prefix) .. token:sub(2) else token
+            previous = name
             Icons[name] = { asset, Origins[index], Origins[index + 1] }
             index += 2
         end
     end
 
     RegisterAtlas(16898612629, [[
-        a-arrow-down a-arrow-up a-large-small accessibility activity-square activity air-vent airplay alarm-check
-        alarm-clock-check alarm-clock-minus alarm-clock-off alarm-clock-plus alarm-clock alarm-minus alarm-plus
-        alarm-smoke album alert-circle alert-octagon alert-triangle align-center-horizontal align-center-vertical
-        align-center align-end-horizontal align-end-vertical align-horizontal-distribute-center
-        align-horizontal-distribute-end align-horizontal-distribute-start align-horizontal-justify-center
-        align-horizontal-justify-end align-horizontal-justify-start align-horizontal-space-around
-        align-horizontal-space-between align-justify align-left align-right align-start-horizontal
-        align-start-vertical align-vertical-distribute-center align-vertical-distribute-end
-        align-vertical-distribute-start align-vertical-justify-center align-vertical-justify-end
-        align-vertical-justify-start align-vertical-space-around align-vertical-space-between ambulance ampersand
-        ampersands anchor angry annoyed antenna anvil aperture app-window-mac app-window apple archive-restore
-        archive-x archive area-chart armchair arrow-big-down-dash arrow-big-down arrow-big-left-dash arrow-big-left
-        arrow-big-right-dash arrow-big-right arrow-big-up-dash arrow-big-up arrow-down-0-1 arrow-down-1-0
-        arrow-down-a-z arrow-down-circle arrow-down-from-line arrow-down-left-from-circle arrow-down-left-square
-        arrow-down-left arrow-down-narrow-wide arrow-down-right-from-circle arrow-down-right-square arrow-down-right
-        arrow-down-square arrow-down-to-dot arrow-down-to-line arrow-down-up arrow-down-wide-narrow arrow-down-z-a
-        arrow-down arrow-left-circle arrow-left-from-line arrow-left-right arrow-left-square arrow-left-to-line
-        arrow-left arrow-right-circle arrow-right-from-line arrow-right-left arrow-right-square arrow-right-to-line
-        arrow-right arrow-up-0-1 arrow-up-1-0 arrow-up-a-z arrow-up-circle arrow-up-down arrow-up-from-dot
-        arrow-up-from-line arrow-up-left-from-circle arrow-up-left-square arrow-up-left arrow-up-narrow-wide
-        arrow-up-right-from-circle arrow-up-right-square arrow-up-right arrow-up-square arrow-up-to-line
-        arrow-up-wide-narrow arrow-up-z-a arrow-up arrows-up-from-line asterisk at-sign atom audio-lines
-        audio-waveform award axe axis-3d baby backpack badge-alert badge-cent badge-check badge-dollar-sign
-        badge-euro badge-help badge-indian-rupee badge-info badge-japanese-yen badge-minus badge-percent badge-plus
-        badge-pound-sterling badge-russian-ruble badge-swiss-franc badge-x badge baggage-claim ban banana banknote
-        bar-chart-2 bar-chart-3 bar-chart-4 bar-chart-big bar-chart-horizontal-big bar-chart-horizontal bar-chart
-        barcode baseline bath battery-charging battery-full battery-low battery-medium battery-warning battery beaker
-        bean-off bean bed-double bed-single
+        a-arrow-down Hup Blarge-small accessibility Btivity-square H air-vent Cplay alarm-check Glock-check Lminus
+        Loff Lplus K Fminus Fplus Fsmoke Bbum Bert-circle Foctagon Ftriangle Bign-center-horizontal Mvertical L
+        Fend-horizontal Jvertical Fhorizontal-distribute-center Ze-end Ze-start Qjustify-center Yend Ystart
+        Qspace-around Wbetween Fjustify Fleft Fright Fstart-horizontal Lvertical Fvertical-distribute-center Zend
+        Zstart Ojustify-center Wend Wstart Ospace-around Ubetween ambulance Bpersand Is anchor Bgry Bnoyed Btenna
+        Bvil aperture Bp-window-mac J Cle archive-restore Hx G Bea-chart Bmchair Brow-big-down-dash N Jleft-dash N
+        Jright-dash O Jup-dash L Fdown-0-1 K1-0 Ka-z Kcircle Kfrom-line Kleft-from-circle Psquare O Knarrow-wide
+        Kright-from-circle Qsquare P Ksquare Kto-dot Nline Kup Kwide-narrow Kz-a J Fleft-circle Kfrom-line Kright
+        Ksquare Kto-line J Fright-circle Lfrom-line Lleft Lsquare Lto-line K Fup-0-1 I1-0 Ia-z Icircle Idown
+        Ifrom-dot Nline Ileft-from-circle Nsquare M Inarrow-wide Iright-from-circle Osquare N Isquare Ito-line
+        Iwide-narrow Iz-a H Es-up-from-line asterisk at-sign Bom audio-lines Fwaveform award axe Bis-3d baby Bckpack
+        Bdge-alert Fcent Gheck Fdollar-sign Feuro Fhelp Findian-rupee Hfo Fjapanese-yen Fminus Fpercent Glus
+        Gound-sterling Frussian-ruble Fswiss-franc Fx E Bggage-claim Bn Cana Cknote Br-chart-2 J3 J4 Jbig
+        Jhorizontal-big T I Ccode Bseline Bth Ctery-charging Hfull Hlow Hmedium Hwarning G beaker Cn-off D Bd-double
+        Dsingle
     ]])
     RegisterAtlas(16898612819, [[
-        bed beef beer-off beer bell-dot bell-electric bell-minus bell-off bell-plus bell-ring bell
-        between-horizontal-end between-horizontal-start between-vertical-end between-vertical-start bike binary
-        biohazard bird bitcoin blend blinds blocks bluetooth-connected bluetooth-off bluetooth-searching bluetooth
-        bold bolt bomb bone book-a book-audio book-check book-copy book-dashed book-down book-headphones book-heart
-        book-image book-key book-lock book-marked book-minus book-open-check book-open-text book-open book-plus
-        book-text book-type book-up-2 book-up book-user book-x book bookmark-check bookmark-minus bookmark-plus
-        bookmark-x bookmark boom-box bot-message-square bot box-select box boxes braces brackets brain-circuit
-        brain-cog brain brick-wall briefcase-business briefcase-medical briefcase bring-to-front brush bug-off
-        bug-play bug building-2 building bus-front bus cable-car cable cake-slice cake calculator calendar-check-2
-        calendar-check calendar-clock calendar-days calendar-fold calendar-heart calendar-minus-2 calendar-minus
-        calendar-off calendar-plus-2 calendar-plus calendar-range calendar-search calendar-x-2 calendar-x calendar
-        camera-off camera candlestick-chart candy-cane candy-off candy cannabis captions-off captions car-front
-        car-taxi-front car caravan carrot case-lower case-sensitive case-upper cassette-tape cast castle cat cctv
-        check-check check-circle-2 check-circle check-square-2 check-square check chef-hat cherry chevron-down-circle
-        chevron-down-square chevron-down chevron-first chevron-last chevron-left-circle chevron-left-square
-        chevron-left chevron-right-circle chevron-right-square chevron-right chevron-up-circle chevron-up-square
-        chevron-up chevrons-down-up chevrons-down chevrons-left-right chevrons-left chevrons-right-left
-        chevrons-right chevrons-up-down chevrons-up chrome church cigarette-off cigarette circle-alert
-        circle-arrow-down circle-arrow-left circle-arrow-out-down-left circle-arrow-out-down-right
-        circle-arrow-out-up-left circle-arrow-out-up-right circle-arrow-right circle-arrow-up circle-check-big
-        circle-check circle-chevron-down circle-chevron-left circle-chevron-right
+        bed Bef Cr-off D Bll-dot Eelectric Eminus Eoff Eplus Ering D Btween-horizontal-end Sstart Hvertical-end
+        Qstart bike Bnary Bohazard Brd Btcoin blend Binds Bocks Buetooth-connected Joff Jsearching I bold Ct Bmb Bne
+        Bok-a Fudio Echeck Fopy Edashed Fown Eheadphones Hrt Eimage Ekey Elock Emarked Finus Eopen-check Jtext I
+        Eplus Etext Fype Eup-2 G Fser Ex D Dmark-check Iminus Iplus Ix H Cm-box Bt-message-square C Bx-select C Ces
+        braces Dkets Cin-circuit Gog E Bick-wall Cefcase-business Jmedical I Cng-to-front Bush bug-off Dplay C
+        Bilding-2 H Bs-front C cable-car E Bke-slice D Blculator Cendar-check-2 N Jlock Idays Ifold Iheart Iminus-2 N
+        Ioff Iplus-2 M Irange Isearch Ix-2 J H Bmera-off F Bndlestick-chart Dy-cane Foff E Cnabis Bptions-off H
+        Br-front Dtaxi-front C Cavan Crot Bse-lower Esensitive Eupper Csette-tape Ct Dle Bt cctv check-check Gircle-2
+        L Fsquare-2 L E Cf-hat Crry Cvron-down-circle Msquare L Hfirst Hlast Ieft-circle Msquare L Hright-circle
+        Nsquare M Hup-circle Ksquare J Gs-down-up M Ileft-right M Iright-left N Iup-down K Brome Burch cigarette-off
+        I Brcle-alert Hrrow-down Mleft Mout-down-left Vright Qup-left Tright Mright Mup Gcheck-big L Jvron-down Oleft
+        Oright
     ]])
     RegisterAtlas(16898613044, [[
-        circle-chevron-up circle-dashed circle-divide circle-dollar-sign circle-dot-dashed circle-dot circle-ellipsis
-        circle-equal circle-fading-plus circle-gauge circle-help circle-minus circle-off circle-parking-off
-        circle-parking circle-pause circle-percent circle-play circle-plus circle-power circle-slash-2 circle-slash
-        circle-stop circle-user-round circle-user circle-x circle circuit-board citrus clapperboard clipboard-check
-        clipboard-copy clipboard-edit clipboard-list clipboard-minus clipboard-paste clipboard-pen-line clipboard-pen
-        clipboard-plus clipboard-signature clipboard-type clipboard-x clipboard clock-1 clock-10 clock-11 clock-12
-        clock-2 clock-3 clock-4 clock-5 clock-6 clock-7 clock-8 clock-9 clock cloud-cog cloud-download cloud-drizzle
-        cloud-fog cloud-hail cloud-lightning cloud-moon-rain cloud-moon cloud-off cloud-rain-wind cloud-rain
-        cloud-snow cloud-sun-rain cloud-sun cloud-upload cloud cloudy clover club code-2 code-xml code codepen
-        codesandbox coffee cog coins columns-2 columns-3 columns-4 columns combine command compass component computer
-        concierge-bell cone construction contact-2 contact-round contact container contrast cookie cooking-pot
-        copy-check copy-minus copy-plus copy-slash copy-x copy copyleft copyright corner-down-left corner-down-right
-        corner-left-down corner-left-up corner-right-down corner-right-up corner-up-left corner-up-right cpu
-        creative-commons credit-card croissant crop cross crosshair crown cuboid cup-soda currency cylinder
-        database-backup database-zap database delete dessert diameter diamond-percent diamond dice-1 dice-2 dice-3
-        dice-4 dice-5 dice-6 dices diff disc-2 disc-3 disc-album disc divide-circle divide-square divide dna-off dna
-        dock dog dollar-sign donut door-closed door-open dot download-cloud download drafting-compass drama dribbble
-        drill droplet droplets drum drumstick dumbbell ear-off ear
+        circle-chevron-up Gdashed Hivide Hollar-sign It-dashed J Gellipsis Hqual Gfading-plus Ggauge Ghelp Gminus
+        Goff Gparking-off N Iuse Hercent Hlay Ius Hower Gslash-2 L Htop Guser-round K Gx F Duit-board Btrus
+        clapperboard Bipboard-check Kopy Jedit Jlist Jminus Jpaste Ken-line M Klus Jsignature Jtype Jx I Bock-1 G0 G1
+        G2 F2 F3 F4 F5 F6 F7 F8 F9 E Cud-cog Fdownload Grizzle Ffog Fhail Flightning Fmoon-rain J Foff Frain-wind J
+        Fsnow Gun-rain I Fupload E Ey Cver Bub code-2 Exml D Dpen Dsandbox Bffee Bg Bins Blumns-2 H3 H4 G Bmbine
+        Cmand Cpass Donent Duter Bncierge-bell Ce Cstruction Ctact-2 Hround G Einer Drast Bokie Eng-pot Bpy-check
+        Eminus Eplus Eslash Ex D Dleft Dright Brner-down-left Lright Gleft-down Lup Gright-down Mup Gup-left Jright
+        cpu creative-commons Cdit-card Boissant Cp Css Ehair Cwn cuboid Bp-soda Brrency cylinder database-backup Izap
+        H delete Bssert diameter Dond-percent G Bce-1 E2 E3 E4 E5 E6 Ds Bff Bsc-2 E3 Ealbum D Bvide-circle Gsquare F
+        dna-off C dock Bg Bllar-sign Bnut Bor-closed Eopen Bt Bwnload-cloud H drafting-compass Cma Bibbble Cll Boplet
+        Gs Bum Dstick dumbbell ear-off C
     ]])
     RegisterAtlas(16898613353, [[
-        earth-lock earth eclipse egg-fried egg-off egg ellipsis-vertical ellipsis equal-not equal eraser euro expand
-        external-link eye-off eye facebook factory fan fast-forward feather fence ferris-wheel figma file-archive
-        file-audio-2 file-audio file-axis-3d file-badge-2 file-badge file-bar-chart-2 file-bar-chart file-box
-        file-check-2 file-check file-clock file-code-2 file-code file-cog file-diff file-digit file-down file-edit
-        file-heart file-image file-input file-json-2 file-json file-key-2 file-key file-line-chart file-lock-2
-        file-lock file-minus-2 file-minus file-music file-output file-pen-line file-pen file-pie-chart file-plus-2
-        file-plus file-question file-scan file-search-2 file-search file-signature file-sliders file-spreadsheet
-        file-stack file-symlink file-terminal file-text file-type-2 file-type file-up file-video-2 file-video
-        file-volume-2 file-volume file-warning file-x-2 file-x file files film filter-x filter fingerprint
-        fire-extinguisher fish-off fish-symbol fish flag-off flag-triangle-left flag-triangle-right flag
-        flame-kindling flame flashlight-off flashlight flask-conical-off flask-conical flask-round flip-horizontal-2
-        flip-horizontal flip-vertical-2 flip-vertical flower-2 flower focus fold-horizontal fold-vertical
-        folder-archive folder-check folder-clock folder-closed folder-cog folder-dot folder-down folder-edit
-        folder-git-2 folder-git folder-heart folder-input folder-kanban folder-key folder-lock folder-minus
-        folder-open-dot folder-open folder-output folder-pen folder-plus folder-root folder-search-2 folder-search
-        folder-symlink folder-sync folder-tree folder-up folder-x folder folders footprints forklift form-input
-        forward frame framer frown fuel fullscreen function-square gallery-horizontal-end gallery-horizontal
-        gallery-thumbnails gallery-vertical-end gallery-vertical gamepad-2 gamepad gantt-chart-square gantt-chart
-        gauge-circle gauge gavel gem ghost gift git-branch-plus git-branch git-commit-horizontal git-commit-vertical
-        git-compare-arrows git-compare
+        earth-lock E eclipse egg-fried Doff C ellipsis-vertical H equal-not E eraser euro expand Bternal-link eye-off
+        C facebook Ctory Bn Bst-forward feather Bnce Brris-wheel figma Ble-archive Fudio-2 J Fxis-3d Ebadge-2 J
+        Gr-chart-2 N Fox Echeck-2 J Flock Fode-2 I Gg Ediff Ggit Fown Eedit Eheart Eimage Fnput Ejson-2 I Ekey-2 H
+        Eline-chart Fock-2 I Eminus-2 J Fusic Eoutput Epen-line H Fie-chart Flus-2 I Equestion Escan Fearch-2 K
+        Fignature Fliders Fpreadsheet Ftack Fymlink Eterminal Gxt Fype-2 I Eup Evideo-2 J Folume-2 K Ewarning Ex-2 F
+        D Ds Cm Cter-x F Bngerprint Bre-extinguisher Bsh-off Esymbol D flag-off Etriangle-left Nright D Cme-kindling
+        E Cshlight-off J Dk-conical-off M Fround Bip-horizontal-2 O Evertical-2 M Bower-2 F focus Bld-horizontal
+        Evertical Der-archive Gcheck Hlock Jsed Hog Gdot Iwn Gedit Ggit-2 J Gheart Ginput Gkanban Hey Glock Gminus
+        Gopen-dot K Hutput Gpen Hlus Groot Gsearch-2 M Hymlink Inc Gtree Gup Gx F Fs Botprints Brklift Cm-input Cward
+        frame Er Bown fuel Bllscreen Bnction-square gallery-horizontal-end R Hthumbnails Hvertical-end P Bmepad-2 G
+        Bntt-chart-square K Buge-circle E Bvel gem ghost gift Bt-branch-plus J Dcommit-horizontal Kvertical
+        Gpare-arrows K
     ]])
     RegisterAtlas(16898613509, [[
-        git-fork git-graph git-merge git-pull-request-arrow git-pull-request-closed git-pull-request-create-arrow
-        git-pull-request-create git-pull-request-draft git-pull-request github gitlab glass-water glasses globe-2
-        globe-lock globe goal grab graduation-cap grape grid-2x2 grid-3x3 grip-horizontal grip-vertical grip group
-        guitar ham hammer hand-coins hand-heart hand-helping hand-metal hand-platter hand handshake
-        hard-drive-download hard-drive-upload hard-drive hard-hat hash haze hdmi-port heading-1 heading-2 heading-3
-        heading-4 heading-5 heading-6 heading headphones headset heart-crack heart-handshake heart-off heart-pulse
-        heart heater help-circle helping-hand hexagon highlighter history home hop-off hop hospital hotel hourglass
-        ice-cream-2 ice-cream-bowl ice-cream-cone ice-cream image-down image-minus image-off image-plus image-up
-        image images import inbox indent-decrease indent-increase indent indian-rupee infinity info inspection-panel
-        instagram italic iteration-ccw iteration-cw japanese-yen joystick kanban-square-dashed kanban-square kanban
-        key-round key-square key keyboard-music keyboard lamp-ceiling lamp-desk lamp-floor lamp-wall-down
-        lamp-wall-up lamp land-plot landmark languages laptop-2 laptop-minimal laptop lasso-select lasso laugh
-        layers-2 layers-3 layers layout-dashboard layout-grid layout-list layout-panel-left layout-panel-top
-        layout-template layout leaf leafy-green library-big library-square library life-buoy ligature lightbulb-off
-        lightbulb line-chart link-2-off link-2 link linkedin list-checks list-collapse list-end list-filter
-        list-minus list-music list-ordered list-plus list-restart list-start list-todo list-tree list-video list-x
-        list loader-2 loader-circle loader locate-fixed locate-off locate lock-keyhole-open lock-keyhole lock-open
-        lock log-in log-out lollipop luggage m-square magnet mail-check mail-minus
+        git-fork Dgraph Dmerge Dpull-request-arrow Qclosed Rreate-arrow W Qdraft P Chub Clab glass-water Ees Bobe-2
+        Flock E goal grab Cduation-cap Cpe Bid-2x2 E3x3 Cp-horizontal Evertical D Boup guitar ham Cmer Bnd-coins
+        Eheart Glping Emetal Eplatter D Dshake Brd-drive-download Kupload J Ehat Bsh Bze hdmi-port heading-1 H2 H3 H4
+        H5 H6 G Dphones Dset Crt-crack Fhandshake Foff Fpulse E Cter Blp-circle Ding-hand Bxagon highlighter Bstory
+        home Bp-off C Bspital Btel Burglass ice-cream-2 Jbowl Jcone I image-down Fminus Foff Fplus Fup E Es Bport
+        inbox Bdent-decrease Gincrease F Cian-rupee Bfinity Co Bspection-panel Ctagram italic Beration-ccw Kw
+        japanese-yen joystick kanban-square-dashed M F key-round Dsquare C Cboard-music H lamp-ceiling Edesk Efloor
+        Ewall-down Jup D Bnd-plot Dmark Cguages Bptop-2 Gminimal F Bsso-select E Bugh Byers-2 G3 F Cout-dashboard
+        Ggrid Glist Gpanel-left Mtop Gtemplate F leaf Dy-green library-big Hsquare G Bfe-buoy Bgature Chtbulb-off I
+        Bne-chart Ck-2-off F D Dedin Bst-checks Follapse Eend Efilter Eminus Fusic Eordered Eplus Erestart Estart
+        Etodo Free Evideo Ex D loader-2 Gcircle F Bcate-fixed Goff F Ck-keyhole-open L Eopen D Bg-in Dout Bllipop
+        luggage m-square magnet Bil-check Eminus
     ]])
     RegisterAtlas(16898613613, [[
-        mail-open mail-plus mail-question mail-search mail-warning mail-x mail mailbox mails map-pin-off map-pin
-        map-pinned map martini maximize-2 maximize medal megaphone-off megaphone meh memory-stick menu-square menu
-        merge message-circle-code message-circle-dashed message-circle-heart message-circle-more message-circle-off
-        message-circle-plus message-circle-question message-circle-reply message-circle-warning message-circle-x
-        message-circle message-square-code message-square-dashed message-square-diff message-square-dot
-        message-square-heart message-square-more message-square-off message-square-plus message-square-quote
-        message-square-reply message-square-share message-square-text message-square-warning message-square-x
-        message-square messages-square mic-2 mic-off mic-vocal mic microscope microwave milestone milk-off milk
-        minimize-2 minimize minus-circle minus-square minus monitor-check monitor-dot monitor-down monitor-off
-        monitor-pause monitor-play monitor-smartphone monitor-speaker monitor-stop monitor-up monitor-x monitor
-        moon-star moon more-horizontal more-vertical mountain-snow mountain mouse-pointer-2 mouse-pointer-click
-        mouse-pointer-square-dashed mouse-pointer-square mouse-pointer mouse move-3d move-diagonal-2 move-diagonal
-        move-down-left move-down-right move-down move-horizontal move-left move-right move-up-left move-up-right
-        move-up move-vertical move music-2 music-3 music-4 music navigation-2-off navigation-2 navigation-off
-        navigation network newspaper nfc notebook-pen notebook-tabs notebook-text notebook notepad-text-dashed
-        notepad-text nut-off nut octagon-alert octagon-pause octagon-x octagon option orbit outdent package-2
-        package-check package-minus package-open package-plus package-search package-x package paint-bucket
-        paint-roller paintbrush-2 paintbrush palette palmtree panel-bottom-close panel-bottom-dashed
-        panel-bottom-inactive panel-bottom-open panel-bottom panel-left-close panel-left-dashed panel-left-inactive
-        panel-left-open panel-left panel-right-close panel-right-dashed panel-right-inactive panel-right-open
-        panel-right panel-top-close panel-top-dashed panel-top-inactive panel-top-open panel-top panels-left-bottom
-        panels-right-bottom panels-top-left paperclip parentheses parking-circle-off parking-circle parking-meter
-        parking-square-off parking-square party-popper pause-circle
+        mail-open Eplus Equestion Esearch Ewarning Ex D Dbox Ds Bp-pin-off G Gned C Brtini Bximize-2 H medal
+        Bgaphone-off I Bh Bmory-stick Bnu-square D Brge Bssage-circle-code Odashed Oheart Omore Ooff Oplus Oquestion
+        Oreply Owarning Ox N Hsquare-code Odashed Piff Pot Oheart Omore Ooff Oplus Oquote Oreply Oshare Otext
+        Owarning Ox N Gs-square mic-2 Doff Dvocal C Croscope Ewave Blestone Ck-off D Bnimize-2 H Cus-circle Fsquare E
+        monitor-check Hdot Jwn Hoff Hpause Ilay Hsmartphone Ipeaker Itop Hup Hx G Bon-star D Bre-horizontal Evertical
+        Buntain-snow H Cse-pointer-2 Nclick Nsquare-dashed T M E Bve-3d Ediagonal-2 M Fown-left Jright I Ehorizontal
+        Eleft Eright Eup-left Hright G Evertical D music-2 F3 F4 E navigation-2-off L Koff J network Bwspaper nfc
+        notebook-pen Itabs Jext H Dpad-text-dashed L nut-off C octagon-alert Hpause Hx G option orbit outdent
+        package-2 Hcheck Hminus Hopen Hplus Hsearch Hx G Bint-bucket Froller Ebrush-2 J Blette Cmtree
+        Bnel-bottom-close Mdashed Minactive Mopen L Fleft-close Kdashed Kinactive Kopen J Fright-close Ldashed
+        Linactive Lopen K Ftop-close Jdashed Jinactive Jopen I Es-left-bottom Gright-bottom Gtop-left Bperclip
+        Brentheses Cking-circle-off N Hmeter Hsquare-off N Cty-popper Buse-circle
     ]])
     RegisterAtlas(16898613699, [[
-        pause-octagon pause paw-print pc-case pen-line pen-square pen-tool pen pencil-line pencil-ruler pencil
-        pentagon percent-circle percent-diamond percent-square percent person-standing phone-call phone-forwarded
-        phone-incoming phone-missed phone-off phone-outgoing phone pi-square pi piano pickaxe picture-in-picture-2
-        picture-in-picture pie-chart piggy-bank pilcrow-square pilcrow pill pin-off pin pipette pizza plane-landing
-        plane-takeoff plane play-circle play-square play plug-2 plug-zap-2 plug-zap plug plus-circle plus-square plus
-        pocket-knife pocket podcast pointer-off pointer popcorn popsicle pound-sterling power-circle power-off
-        power-square power presentation printer projector proportions puzzle pyramid qr-code quote rabbit radar
-        radiation radical radio-receiver radio-tower radio radius rail-symbol rainbow rat ratio receipt-cent
-        receipt-euro receipt-indian-rupee receipt-japanese-yen receipt-pound-sterling receipt-russian-ruble
-        receipt-swiss-franc receipt-text receipt rectangle-ellipsis rectangle-horizontal rectangle-vertical recycle
-        redo-2 redo-dot redo refresh-ccw-dot refresh-ccw refresh-cw-off refresh-cw refrigerator regex
-        remove-formatting repeat-1 repeat-2 repeat replace-all replace reply-all reply rewind ribbon rocket
-        rocking-chair roller-coaster rotate-3d rotate-ccw-square rotate-ccw rotate-cw-square rotate-cw route-off
-        route router rows-2 rows-3 rows-4 rows rss ruler russian-ruble sailboat salad sandwich satellite-dish
-        satellite save-all save scale-3d scale scaling scan-barcode scan-eye scan-face scan-line scan-search
-        scan-text scan scatter-chart school-2 school scissors-line-dashed scissors-square-dashed-bottom
-        scissors-square scissors screen-share-off screen-share scroll-text scroll search-check search-code
-        search-slash search-x search send-horizontal send-to-back send separator-horizontal separator-vertical
-        server-cog server-crash server-off
+        pause-octagon E Bw-print pc-case pen-line Dsquare Dtool C Ccil-line Gruler F Ctagon Brcent-circle Hdiamond
+        Hsquare G Cson-standing phone-call Fforwarded Fincoming Fmissed Foff Gutgoing E pi-square B Bano Bckaxe
+        Cture-in-picture-2 R Be-chart Bggy-bank Blcrow-square G Cl Bn-off C Bpette Bzza plane-landing Ftakeoff E
+        Cy-circle Esquare D Bug-2 Ezap-2 H D Cs-circle Esquare D pocket-knife F Bdcast Binter-off G Bpcorn Csicle
+        Bund-sterling Bwer-circle Foff Fsquare E presentation Binter Bojector Cportions puzzle pyramid qr-code quote
+        rabbit Bdar Ciation Dcal Do-receiver Ftower E Dus Bil-symbol Cnbow Bt Cio receipt-cent Heuro Hindian-rupee
+        Hjapanese-yen Hpound-sterling Hrussian-ruble Hswiss-franc Htext G Ctangle-ellipsis Jhorizontal Jvertical
+        Cycle Bdo-2 Edot D Bfresh-ccw-dot K Iw-off J Digerator Bgex Bmove-formatting Bpeat-1 G2 F Clace-all G Dy-all
+        E Bwind ribbon rocket Ding-chair Bller-coaster Btate-3d Gccw-square J Hw-square I Bute-off E Er Bws-2 E3 E4 D
+        rss ruler Bssian-ruble sailboat Blad Bndwich Btellite-dish I Bve-all D scale-3d E Ding Cn-barcode Eeye Eface
+        Eline Esearch Etext D Ctter-chart Bhool-2 F Bissors-line-dashed Isquare-dashed-bottom O H Breen-share-off L
+        Coll-text F search-check Hode Gslash Gx F Bnd-horizontal Eto-back D Bparator-horizontal Jvertical Brver-cog
+        Hrash Goff
     ]])
     RegisterAtlas(16898613777, [[
-        server settings-2 settings shapes share-2 share sheet shell shield-alert shield-ban shield-check
-        shield-ellipsis shield-half shield-minus shield-off shield-plus shield-question shield-x shield ship-wheel
-        ship shirt shopping-bag shopping-basket shopping-cart shovel shower-head shrink shrub shuffle sigma-square
-        sigma signal-high signal-low signal-medium signal-zero signal signpost-big signpost siren skip-back
-        skip-forward skull slack slash slice sliders-horizontal sliders-vertical sliders smartphone-charging
-        smartphone-nfc smartphone smile-plus smile snail snowflake sofa soup space spade sparkle sparkles speaker
-        speech spell-check-2 spell-check spline split-square-horizontal split-square-vertical split spray-can sprout
-        square-activity square-arrow-down-left square-arrow-down-right square-arrow-down square-arrow-left
-        square-arrow-out-down-left square-arrow-out-down-right square-arrow-out-up-left square-arrow-out-up-right
-        square-arrow-right square-arrow-up-left square-arrow-up-right square-arrow-up square-asterisk
-        square-bottom-dashed-scissors square-check-big square-check square-chevron-down square-chevron-left
-        square-chevron-right square-chevron-up square-code square-dashed-bottom-code square-dashed-bottom
-        square-dashed-kanban square-dashed-mouse-pointer square-divide square-dot square-equal square-function
-        square-gantt-chart square-kanban square-library square-m square-menu square-minus square-mouse-pointer
-        square-parking-off square-parking square-pen square-percent square-pi square-pilcrow square-play square-plus
-        square-power square-radical square-scissors square-sigma square-slash square-split-horizontal
-        square-split-vertical square-stack square-terminal square-user-round square-user square-x square squircle
-        squirrel stamp star-half star-off star step-back step-forward stethoscope sticker sticky-note stop-circle
-        store stretch-horizontal stretch-vertical strikethrough subscript subtitles sun-dim sun-medium sun-moon
-        sun-snow sun sunrise sunset superscript swatch-book swiss-franc switch-camera sword swords syringe table-2
-        table-cells-merge table-cells-split table-columns-split table-properties table-rows-split table
-        tablet-smartphone tablet tablets tag tags tally-1
+        server Bttings-2 H shapes Cre-2 E Beet Cll Bield-alert Gban Gcheck Gellipsis Ghalf Gminus Goff Gplus
+        Gquestion Gx F Cp-wheel D Crt Bopping-bag Ksket Icart Cvel Cwer-head Brink Cub Buffle sigma-square E
+        Cnal-high Glow Gmedium Gzero F Dpost-big H Bren skip-back Eforward Bull slack Csh Bice Cders-horizontal
+        Hvertical G smartphone-charging Knfc J Bile-plus E snail Bowflake sofa Bup space Cde Crkle Gs Beaker Cech
+        Cll-check-2 K Bline Dt-square-horizontal Mvertical E Bray-can Cout square-activity Hrrow-down-left Rright Q
+        Mleft Mout-down-left Vright Qup-left Tright Mright Mup-left Pright O Hsterisk Gbottom-dashed-scissors
+        Gcheck-big L Jvron-down Oleft Oright Oup Hode Gdashed-bottom-code T Nkanban Nmouse-pointer Hivide Hot Gequal
+        Gfunction Ggantt-chart Gkanban Glibrary Gm Henu Hinus House-pointer Gparking-off N Hen Ircent Hi Ilcrow Hlay
+        Ius Hower Gradical Gscissors Higma Hlash Hplit-horizontal Mvertical Htack Gterminal Guser-round K Gx F Circle
+        Erel stamp Cr-half Eoff D Bep-back Eforward Cthoscope Bicker Ey-note Bop-circle Cre Bretch-horizontal
+        Hvertical Cikethrough subscript Ctitles Bn-dim Dmedium Eoon Dsnow C Crise Cset Bperscript swatch-book
+        Biss-franc Ctch-camera Bord Es syringe table-2 Fcells-merge Lsplit Golumns-split Fproperties Frows-split E
+        Et-smartphone F Fs Bg Cs Blly-1
     ]])
     RegisterAtlas(16898613869, [[
-        tally-2 tally-3 tally-4 tally-5 tangent target telescope tent-tree tent terminal-square terminal test-tube-2
-        test-tube-diagonal test-tube test-tubes text-cursor-input text-cursor text-quote text-search text-select text
-        theater thermometer-snowflake thermometer-sun thermometer thumbs-down thumbs-up ticket-check ticket-minus
-        ticket-percent ticket-plus ticket-slash ticket-x ticket timer-off timer-reset timer toggle-left toggle-right
-        tornado torus touchpad-off touchpad tower-control toy-brick tractor traffic-cone train-front-tunnel
-        train-front train-track tram-front trash-2 trash tree-deciduous tree-palm tree-pine trees trello
-        trending-down trending-up triangle-alert triangle-right triangle trophy truck turtle tv-2 tv twitch twitter
-        type umbrella-off umbrella underline undo-2 undo-dot undo unfold-horizontal unfold-vertical ungroup
-        university unlink-2 unlink unlock-keyhole unlock unplug upload-cloud upload usb user-2 user-check-2
-        user-check user-circle-2 user-circle user-cog-2 user-cog user-minus-2 user-minus user-plus-2 user-plus
-        user-round-check user-round-cog user-round-minus user-round-plus user-round-search user-round-x user-round
-        user-search user-square-2 user-square user-x-2 user-x user users-2 users-round users utensils-crossed
-        utensils utility-pole variable vault vegan venetian-mask vibrate-off vibrate video-off video videotape view
-        voicemail volume-1 volume-2 volume-x volume vote wallet-2 wallet-cards wallet-minimal wallet wallpaper wand-2
-        wand-sparkles wand warehouse washing-machine watch waves waypoints webcam webhook-off webhook weight
-        wheat-off wheat whole-word wifi-off wifi wind wine-off wine workflow worm wrap-text wrench x-circle x-octagon
-        x-square x youtube zap-off zap zoom-in zoom-out
+        tally-2 F3 F4 F5 Bngent Brget telescope Bnt-tree D Brminal-square H Bst-tube-2 Jdiagonal I Is
+        Bxt-cursor-input K Equote Esearch Glect D theater Crmometer-snowflake Mun K Bumbs-down Gup ticket-check
+        Gminus Gpercent Hlus Gslash Gx F Bmer-off Freset E toggle-left Gright Brnado Cus Buchpad-off H Bwer-control
+        By-brick tractor Cffic-cone Cin-front-tunnel K Ftrack Cm-front Csh-2 E Bee-deciduous Epalm Fine Ds Cllo
+        Cnding-down Iup Biangle-alert Iright H Bophy Buck turtle tv-2 B twitch Dter type umbrella-off H underline
+        Co-2 Edot D Bfold-horizontal Gvertical Bgroup Biversity Blink-2 F Cock-keyhole F Bplug upload-cloud F usb
+        Ber-2 Echeck-2 J Fircle-2 K Fog-2 H Eminus-2 J Eplus-2 I Eround-check Log Kminus Kplus Ksearch Kx J Esearch
+        Fquare-2 K Ex-2 F D Ds-2 Fround E utensils-crossed H Bility-pole variable Bult vegan Bnetian-mask vibrate-off
+        G Bdeo-off E Etape Bew voicemail Blume-1 G2 Gx F Bte wallet-2 Gcards Gminimal F Dpaper Bnd-2 Esparkles D
+        Brehouse Bshing-machine Btch Bves Bypoints webcam Chook-off G Bight wheat-off E Bole-word wifi-off D Bnd
+        Ce-off D workflow Cm wrap-text Bench x-circle Boctagon Bsquare x youtube zap-off C zoom-in Eout
     ]])
 end
 --#endregion
@@ -778,6 +708,16 @@ do
     end
 
     function Render.Clean(): ()
+        -- Release external resources before an ancestor can destroy the component's frame.
+        for node, dispose in Execution.Disposers do
+            if node.Frame ~= Execution.Frame then
+                Execution.Disposers[node] = nil
+                local ok, message = pcall(dispose)
+                if not ok then
+                    warn(`Vanta cleanup failed at {node.Path}: {message}`)
+                end
+            end
+        end
         for path, node in Nodes do
             if node.Frame ~= Execution.Frame then
                 if Execution.Drag and Execution.Drag.Node == node then
@@ -1400,6 +1340,99 @@ do
                 Vanta.Section(key, options, entry.Body)
             end
         end)
+    end
+end
+--#endregion
+
+--#region Embedded Components
+do
+    type Update = (Frame, Options, Options) -> ()
+
+    function Vanta.Custom(id: string, options: Options, _update: Update?): Result
+        local node = Render.Item(id, "Custom", options, 100)
+        local data = node.Data
+        if not data.Context then
+            Render.Set(node, "ClipsDescendants", true)
+            local context = {}
+            if options.Mount then
+                local dispose = options.Mount(node.Object, context, options)
+                assert(dispose == nil or type(dispose) == "function", "Mount must return a cleanup function or nil")
+                Execution.Disposers[node] = dispose
+            end
+            data.Context = context
+        end
+        if _update then
+            _update(node.Object, data.Context, options)
+        end
+        return Utilities.Result(node, data.Context)
+    end
+
+    local function Scene(world: Node, source: Instance?): (Vector3, number)
+        world.Object:ClearAllChildren()
+        if not source then
+            return Vector3.zero, 1
+        end
+
+        assert(source:IsA("Model") or source:IsA("BasePart"), "Viewport expects a Model or BasePart")
+        local copy: Instance = assert(source:Clone(), "Viewport source must be Archivable")
+        for _, child in copy:GetDescendants() do
+            if child:IsA("LuaSourceContainer") then
+                child:Destroy()
+            end
+        end
+        copy.Parent = world.Object
+        local frame, size = world.Object:GetBoundingBox()
+        return frame.Position, math.max(0.01, size.Magnitude / 2)
+    end
+
+    function Vanta.Viewport(id: string, options: Options): Result
+        local node = Render.Item(id, "Viewport", options, 200, "ViewportFrame")
+        local data = node.Data
+        local world = Render.Node(node, "World", "WorldModel", {})
+        local fov = math.clamp(options.FOV or 35, 1, 120)
+        local camera = Render.Node(node, "Camera", "Camera", { FieldOfView = fov })
+        Render.Set(node, "CurrentCamera", camera.Object)
+        Render.Set(node, "Ambient", options.Ambient or Color3.fromRGB(85, 85, 98))
+        Render.Set(node, "LightColor", options.LightColor or White)
+        Render.Set(node, "LightDirection", options.LightDirection or Vector3.new(0.35, -1, -0.55))
+        Render.Paint(node, options.Color or Theme.Input, Theme.Radius, Theme.Border)
+        if not data.Center or data.Source ~= options.Model or data.Revision ~= options.Revision then
+            data.Center, data.Radius = Scene(world, options.Model)
+            data.Source, data.Revision = options.Model, options.Revision
+            data.Yaw, data.Pitch = 0, 0
+        end
+
+        local draggable = options.Drag ~= false and not options.Disabled and not options.Camera
+        Render.Set(node, "Active", draggable)
+        Render.Drag(node, function(origin: Vector2): (Vector2) -> ()
+            local yaw, pitch = data.Yaw, data.Pitch
+            return function(cursor: Vector2): ()
+                if node.Object.Active then
+                    data.Yaw = yaw - (cursor.X - origin.X) * 0.012
+                    data.Pitch = pitch + (cursor.Y - origin.Y) * 0.012
+                end
+            end
+        end)
+        local now = Execution.FrameTime
+        local dt = math.clamp(now - (data.Last or now), 0, 0.1)
+        data.Last = now
+        if options.Camera then
+            Render.Set(camera, "CFrame", options.Camera)
+        else
+            if Theme.Animate and options.Rotate and not options.Disabled and not (Execution.Drag and Execution.Drag.Node == node) then
+                local speed = if options.Rotate == true then 24 else options.Rotate
+                data.Yaw += math.rad(speed) * dt
+            end
+            local size = node.Object.AbsoluteSize
+            local aspect = math.clamp(size.X / math.max(1, size.Y), 0.01, 1)
+            local angle = math.atan(math.tan(math.rad(fov / 2)) * aspect)
+            local distance = data.Radius * 1.08 / math.sin(angle) / math.max(0.01, options.Zoom or 1)
+            local pitch = math.clamp(math.rad(options.Pitch or 15) + data.Pitch, -1.5, 1.5)
+            local yaw = math.rad(options.Yaw or 30) + data.Yaw
+            local orbit = CFrame.fromOrientation(-pitch, yaw, 0)
+            Render.Set(camera, "CFrame", CFrame.new(data.Center) * orbit * CFrame.new(0, 0, distance))
+        end
+        return Utilities.Result(node, world.Object)
     end
 end
 --#endregion
@@ -2611,6 +2644,31 @@ do
             return 0
         end
 
+        if expansion == 0 then
+            local row = Render.Box(bar, "CompactTitle", Offset(14, 0), Rect(1, -94, 1, 0))
+            Render.Set(row, "ClipsDescendants", true)
+            local x = 0
+            if logo then
+                Render.Image(row, "Logo", logo, Offset(0, 10), Offset(28, 28), options.LogoColor or White)
+                x = 36
+            end
+            if hasTitle then
+                local title = Render.Text(row, "Name", name, Offset(x, 0), Rect(1, -x, 1, 0), { Size = 18, Bold = true })
+                x += math.ceil(title.Object.TextBounds.X) + 13
+            end
+            if hasSubtitle and row.Object.AbsoluteSize.X - x >= 48 then
+                if hasTitle then
+                    Render.Paint(Render.Box(row, "Divider", Offset(x, 16), Offset(1, 16)), Theme.Border, 0)
+                    x += 13
+                end
+                Render.Text(row, "Subtitle", subtitle, Offset(x, 0), Rect(1, -x, 1, 0), {
+                    Color = Theme.Secondary:Lerp(Theme.Window, 0.14),
+                    Size = 14,
+                })
+            end
+            return 48
+        end
+
         local size = if not sidebar or compact then 30 else 36
         local stacked = wrap and compact and logo and hasTitle and hasSubtitle
         local left = if logo then inset + size + 8 else inset
@@ -3221,12 +3279,14 @@ do
         local bar = Render.Box(shell, "Bar", Offset(0, 0), Rect(1, 0, 0, 48))
         local headerHeight = Render.Header(bar, id, options, width, expansion)
         window.Compact = sidebar and width < 160
-        Render.Paint(Render.Box(bar, "Line", Offset(width, 47), Rect(1, -width, 0, 1)), Theme.Border, 0)
-        if sidebar then
+        if expansion > 0 then
+            Render.Paint(Render.Box(bar, "Line", Offset(width, 47), Rect(1, -width, 0, 1)), Theme.Border, 0)
+        end
+        if sidebar and expansion > 0 then
             local side = Render.Box(shell, "Sidebar", Offset(0, 0), Rect(0, width, 1, 0))
             window.Sidebar = side
             Render.Paint(side, Theme.Sidebar, 11)
-            if effects and expansion > 0 then
+            if effects then
                 Render.SidebarWaves(side, options, window.Size.Y, headerHeight)
             end
             Render.Paint(Render.Box(side, "Line", Rect(1, -1, 0, 0), Rect(0, 1, 1, 0)), Theme.Border, 0)
@@ -3275,7 +3335,7 @@ do
         Render.WindowControl(bar, "x", -36, function(): ()
             window.Open:Set(false)
         end)
-        if expansion > 0 or not window.Mini then
+        if expansion > 0 then
             window.BodyFrame = Execution.Frame
             local left = if sidebar then width + 12 elseif headerHeight == 0 then 12 else 150
             window.Top = Render.Box(bar, "SubTabs", Offset(left, 6), Rect(1, -left - 90, 0, 37), "ScrollingFrame")
@@ -4029,6 +4089,8 @@ do
     Vanta.Button = Styled(Vanta.Button)
     Vanta.IconButton = Vanta.Button
     Vanta.Image = Styled(Vanta.Image)
+    Vanta.Custom = Styled(Vanta.Custom)
+    Vanta.Viewport = Styled(Vanta.Viewport)
     Vanta.Icon = Vanta.Image
     Vanta.Label = Styled(Vanta.Label)
     Vanta.Status = Styled(Vanta.Status)
@@ -4304,6 +4366,7 @@ do
         Execution.Screen = screen
         Execution.Parent = options.Parent
         Execution.Watermarks = {}
+        Execution.Disposers = {}
         Execution.Draw = draw
         Execution.Frame, Execution.Serial, Execution.Z = 0, 0, 0
         Execution.Shortcuts = {}

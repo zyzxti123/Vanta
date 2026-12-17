@@ -314,6 +314,65 @@ do
 end
 --#endregion
 
+--#region Extensions
+do
+    local Cube = Instance.new("Model")
+    for x = -1, 1 do
+        for y = -1, 1 do
+            for z = -1, 1 do
+                local part = Instance.new("Part")
+                part.Size = Vector3.one * 0.9
+                part.Position = Vector3.new(x, y, z)
+                part.Anchored = true
+                part.Material = Enum.Material.SmoothPlastic
+                part.Color = if x + y + z == 1 then Color3.fromHex("8B9CF5") else Color3.fromHex("DFDFE6")
+                part.Parent = Cube
+            end
+        end
+    end
+
+    type Context = { [string]: any }
+    local function MountBars(frame: Frame, context: Context): ()
+        context.Bars = {}
+        for index = 1, 48 do
+            local bar = Instance.new("Frame")
+            bar.AnchorPoint = Vector2.new(0.5, 0.5)
+            bar.Position = UDim2.fromScale((index - 0.5) / 48, 0.5)
+            bar.BorderSizePixel = 0
+            bar.BackgroundColor3 = Color3.fromHex("8B9CF5"):Lerp(Color3.fromHex("EEEEF0"), index / 48)
+            Instance.new("UICorner", bar).CornerRadius = UDim.new(0.5, 0)
+            bar.Parent = frame
+            context.Bars[index] = bar
+        end
+    end
+
+    local function DrawBars(_frame: Frame, context: Context, options: Context): ()
+        local phase = if options.Playing then os.clock() * 3 else 0
+        for index, bar in context.Bars do
+            local envelope = math.sin(index * math.pi / 49)
+            local pulse = math.abs(math.sin(index * 0.23 + phase) * math.cos(index * 0.43 - phase * 0.6))
+            bar.Size = UDim2.new(0.013, 0, 0.04 + envelope * (0.25 + 0.7 * pulse), 0)
+        end
+    end
+
+    function Preview.Extensions(): ()
+        local playing = Vanta.State("Animate", true):Get()
+        Vanta.Row("Examples", 2, function(): ()
+            Vanta.Section("Model", { Text = "3D Viewport", Icon = "box" }, function(): ()
+                local spin = Vanta.Toggle("Spin", { Text = "Auto Rotate", Default = true })
+                Vanta.Viewport("Cube", { Model = Cube, Rotate = spin.Value, Height = 250, Zoom = 1.12 })
+                Vanta.Description("Hint", "Drag to rotate the model.")
+            end)
+            Vanta.Section("Bars", { Text = "Custom Component", Icon = "activity" }, function(): ()
+                local pulse = Vanta.Toggle("Pulse", { Text = "Animate Bars", Default = true })
+                Vanta.Custom("Signal", { Mount = MountBars, Height = 250, Playing = playing and pulse.Value }, DrawBars)
+                Vanta.Description("Hint", "48 native frames created once on mount.")
+            end)
+        end)
+    end
+end
+--#endregion
+
 --#region Startup
 do
     local Fonts: { [string]: Enum.Font } = {
@@ -356,6 +415,7 @@ do
                 Vanta.SubTab("Components", { Text = "Components", Icon = "boxes" }, Preview.Components)
                 Vanta.SubTab("Layout", { Text = "Layout", Icon = "layout-grid" }, Preview.Content)
                 Vanta.SubTab("Overlays", { Text = "Overlays", Icon = "panels-top-left" }, Preview.Overlays)
+                Vanta.SubTab("Extensions", { Text = "Extensions", Icon = "box", Lazy = true }, Preview.Extensions)
             end)
 
             Vanta.Tab("Palette", { Text = "Palette", Icon = "palette" }, function(): ()

@@ -330,4 +330,51 @@ do
 end
 --#endregion
 
+--#region Embedded Components
+do
+    local source = Instance.new("Part")
+    local visible = true
+    local mounts, releases, updates = 0, 0, 0
+    local revision = 0
+    local function mount(frame: Frame): () -> ()
+        mounts += 1
+        Instance.new("Frame", frame)
+        return function(): ()
+            releases += 1
+        end
+    end
+
+    local function draw(): ()
+        Vanta.Window("Embedded", { Loading = false }, function(): ()
+            if visible then
+                Vanta.Custom("Panel", { Mount = mount }, function(): ()
+                    updates += 1
+                end)
+                Vanta.Viewport("Part", { Model = source, Revision = revision })
+            end
+        end)
+    end
+
+    local screen = Vanta.Start(draw, { Manual = true })
+    Vanta.Step()
+    local view = assert(screen:FindFirstChild("Viewport:Part", true)) :: ViewportFrame
+    local world = assert(view:FindFirstChild("World"))
+    local clone = assert(world:FindFirstChild("Part"))
+    Vanta.Step()
+    assert(mounts == 1 and updates == 2 and releases == 0)
+    assert(view.CurrentCamera and clone.Parent == world and clone ~= source and not source.Parent)
+    revision += 1
+    Vanta.Step()
+    assert(not clone.Parent and #world:GetChildren() == 1)
+    visible = false
+    Vanta.Step()
+    assert(releases == 1 and not view.Parent)
+    visible = true
+    Vanta.Step()
+    Vanta.Shutdown()
+    assert(mounts == 2 and releases == 2)
+    source:Destroy()
+end
+--#endregion
+
 return true
