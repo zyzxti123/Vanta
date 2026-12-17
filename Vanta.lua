@@ -2675,14 +2675,28 @@ do
         NumberSequenceKeypoint.new(1, 0.44),
     })
 
-    local function RippleCurve(age: number, phase: number, tilt: number, depth: number): { Path2DControlPoint }
+    local function Echo(time: number, distance: number): number
+        if time >= 2.4 then
+            return 0
+        end
+
+        local front = distance - time * 1.65
+        return math.exp(-1.45 * time - 3 * front * front) * math.cos(5 * front) * math.min(1, time * 5)
+    end
+
+    local function RippleCurve(wave: Options): { Path2DControlPoint }
+        local age, phase, depth = wave.Drawn, wave.Phase, wave.Depth
         local points = table.create(13)
-        local rotation = CFrame.Angles(0, 0, tilt)
+        local rotation = CFrame.Angles(0, 0, wave.Tilt)
         local wobble = 0.048 + 0.034 * (1 - age) ^ 2
         local positions = table.create(12)
         for index = 1, 12 do
             local angle = (index - 1) * math.pi / 6
             local radius = 1 + wobble * (math.sin(3 * angle + phase) + 0.25 * math.sin(5 * angle - phase))
+            if wave.Top < 2.4 or wave.Bottom < 2.4 then
+                local distance = math.acos(math.sin(angle))
+                radius -= 0.19 * (Echo(wave.Bottom, distance) + Echo(wave.Top, math.pi - distance))
+            end
             local x = radius * math.cos(angle)
             local y = depth * radius * math.sin(angle)
             positions[index] = rotation * Vector3.new(x, y, 0)
@@ -2731,10 +2745,15 @@ do
         data.Random = data.Random or Random.new()
         local count = math.clamp(math.floor(options.WaveCount or 4), 1, 4)
         local width = math.max(1, side.Object.AbsoluteSize.X)
+        local layers: { Node } = {}
+        local step = if animated then dt else 0
         for strand = 1, count do
             local offset = (strand - 0.5) / count
             local layer = Render.Box(sweep, "Wave" .. strand, Offset(0, 0), Full, "CanvasGroup")
             local wave = layer.Data
+            layers[strand] = layer
+            wave.Top = (wave.Top or 3) + step
+            wave.Bottom = (wave.Bottom or 3) + step
             local age = wave.Age or (offset + data.Random:NextNumber(-0.2, 0.2) / count)
             if not wave.Speed or age >= 1 then
                 -- Change trajectory only while the previous pulse is invisible.
@@ -2750,23 +2769,50 @@ do
             local spin = age * math.pi * 1.6 + wave.Angle
             local direction = wave.Direction
             local tilt = direction * (0.12 + 0.16 * math.sin(spin * 0.71))
-            local centerX = 0.5 + 0.14 * math.sin(spin * 0.87 + strand)
-            local centerY = 0.5 + (offset - 0.5) * 0.55 + 0.09 * math.cos(spin * 0.58)
+            local centerX = 0.5 + 0.08 * math.sin(spin * 0.87 + strand)
+            local centerY = 0.5 + (offset - 0.5) * 0.74 + 0.065 * math.cos(spin * 1.35)
             local radius = 0.36 + 0.81 * age
-            local depth = math.clamp(room / width * (0.39 + 0.055 * math.sin(spin)), 0.46, 1.95)
+            local stretch = math.min(0.39, 0.76 / count)
+            local depth = math.clamp(room / width * stretch * (1 + 0.14 * math.sin(spin)), 0.32, 1.95)
             local diameter = width * radius * 2
-            local ring = Render.Box(layer, "Ring", UDim2.fromScale(centerX, centerY), Offset(diameter, diameter * depth))
-            Render.Set(ring, "AnchorPoint", Vector2.new(0.5, 0.5))
+            wave.X, wave.Y = centerX, centerY
+            wave.Diameter, wave.Depth = diameter, depth
+            wave.Phase, wave.Tilt = spin * 1.4 - strand * 0.78, tilt
             local strength = math.sin(math.pi * age) ^ 1.3
             Render.Set(layer, "GroupTransparency", 1 - strength * 0.74)
             Render.Node(layer, "Light", "UIGradient", {
                 Rotation = 78 + 48 * math.sin(spin * direction + strand * 0.85),
                 Transparency = RippleLight,
             })
+        end
+
+        -- Use the undisturbed fronts so the recoil cannot trigger a second collision.
+        for index = 2, count do
+            local upper = layers[index - 1].Data
+            local lower = layers[index].Data
+            local reach = 0.44 * (upper.Diameter * upper.Depth + lower.Diameter * lower.Depth)
+            local gap = (lower.Y - upper.Y) * room - reach
+            if gap <= 0 and not lower.Touching then
+                if animated and lower.Touching == false and math.min(upper.Age, lower.Age) > 0.04 then
+                    upper.Bottom, lower.Top = 0, 0
+                end
+                lower.Touching = true
+            elseif gap > 2 then
+                lower.Touching = false
+            end
+        end
+
+        for _, layer in layers do
+            local wave = layer.Data
+            local age = math.max(0, wave.Age)
+            local recoil = Echo(wave.Top, 0) - Echo(wave.Bottom, 0)
+            local center = UDim2.fromScale(wave.X, wave.Y + 0.022 * recoil)
+            local ring = Render.Box(layer, "Ring", center, Offset(wave.Diameter, wave.Diameter * wave.Depth))
+            Render.Set(ring, "AnchorPoint", Vector2.new(0.5, 0.5))
             local curve
-            if wave.Drawn ~= age or wave.Depth ~= depth then
-                wave.Drawn, wave.Depth = age, depth
-                curve = RippleCurve(age, spin * 1.4 - strand * 0.78, tilt, depth)
+            if wave.Drawn ~= age or wave.LastDepth ~= wave.Depth or (step > 0 and math.min(wave.Top, wave.Bottom) < 2.5) then
+                wave.Drawn, wave.LastDepth = age, wave.Depth
+                curve = RippleCurve(wave)
             end
             for index, weight in { 7, 3, 1 } do
                 local arc = Render.Node(ring, "Arc" .. index, "Path2D", {
