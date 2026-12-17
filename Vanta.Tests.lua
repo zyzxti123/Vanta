@@ -417,6 +417,52 @@ do
 end
 --#endregion
 
+--#region Scroll Restoration and Button Locks
+do
+    local visible = true
+    local timer = 30
+    local function draw(): ()
+        Vanta.Window("Restore", { Visible = visible, Loading = false, Size = Vector2.new(520, 360) }, function(): ()
+            Vanta.Button("Timed", { Text = "Apply", Timer = timer, DoubleClick = true })
+            Vanta.Button("Locked", { Text = "Locked", Disabled = true, Timer = timer })
+            Vanta.Scroll("Items", { Height = 90 }, function(): ()
+                for index = 1, 16 do
+                    Vanta.Label(tostring(index), { Text = "Item" })
+                end
+            end)
+            for index = 1, 16 do
+                Vanta.Label(tostring(index), { Text = "Row" })
+            end
+        end)
+    end
+
+    local screen = Vanta.Start(draw, { Manual = true })
+    Vanta.Style({ Animate = false }, function(): ()
+        Vanta.Step()
+        local button = screen:FindFirstChild("Button:Timed", true) :: TextButton
+        assert(not button.Interactable)
+        timer = 0
+        Vanta.Step()
+        local locked = screen:FindFirstChild("Button:Locked", true) :: TextButton
+        assert(button.Interactable and not locked.Interactable)
+        local inner = screen:FindFirstChild("Scroll:Items", true) :: ScrollingFrame
+        local outer = inner:FindFirstAncestorOfClass("ScrollingFrame") :: ScrollingFrame
+        inner.CanvasPosition = Vector2.new(0, 60)
+        outer.CanvasPosition = Vector2.new(0, 120)
+        visible = false
+        Vanta.Step()
+        assert(not inner.Parent)
+        visible = true
+        Vanta.Step()
+        Vanta.Step()
+        local restored = screen:FindFirstChild("Scroll:Items", true) :: ScrollingFrame
+        local page = restored:FindFirstAncestorOfClass("ScrollingFrame") :: ScrollingFrame
+        assert(restored.CanvasPosition.Y == 60 and page.CanvasPosition.Y == 120)
+    end)
+    Vanta.Shutdown()
+end
+--#endregion
+
 --#region Diagnostics
 do
     local log = Vanta.CreateConsole(2)

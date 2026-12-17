@@ -56,7 +56,7 @@ Vanta.Start(function(): ()
 end, { GameName = "My Game", Autoload = true })
 ```
 
-The configuration section creates, loads, overwrites and deletes named profiles, refreshes the list and manages autoload. Export fills the JSON field for copying. Paste JSON there and click Import to apply it. Save separately to keep the result. Vanta uses its own versioned JSON format.
+The configuration section asks for confirmation before loading, overwriting, deleting, importing or changing autoload. Cancel or Escape leaves settings unchanged. Creating a new profile, refreshing and exporting run immediately. Export fills the JSON field for copying. Save separately to keep imported settings. Vanta uses its own versioned JSON format.
 
 - Use `Flag` for a stable key. The default is the shared state ID or the control path. Use the same key for controls sharing a value. Use `Save = false` on every control exposing a private or temporary value. Search fields are excluded by default.
 - Profiles include toggles, checkboxes, radio selections, sliders, ranges, input values, keybinds, dropdowns, lists, segmented controls, colors and opacity. Controls on lazy pages receive loaded values when first declared. Use state subscriptions to react to programmatic changes.
@@ -237,6 +237,10 @@ end
 - `Responsive` passes compact mode and available width in pixels to its body. Below `Breakpoint` (default 560) it stacks children vertically. Otherwise it uses `Columns` (default 2) with optional `Weights` and `Gap`. Set `Responsive = true` on a window to adapt its sidebar and rows too. Choose a suitable `MinSize` and override individual row thresholds with `Breakpoint`.
 - `ErrorBoundary` returns true on success. A synchronous draw error replaces that subtree with `Text` and Retry, calls `OnError` once and returns false. Change `ResetKey` to retry programmatically. Asynchronous tasks and external side effects remain the caller's responsibility.
 
+## Scroll position and effects
+
+Window pages, nested scroll areas and lists restore their scroll offsets when reopened with the same IDs. Search navigation takes priority over saved offsets. Set `EffectFPS` on a window to control sidebar and banner updates (default 24, range 1–60). A banner can override this setting. Input and widget transitions keep their usual frame rate.
+
 ## Widget reference
 
 Common options include Text for display or search, Disabled, Tooltip, Width, Height and Order. Use Icon on captions and buttons. Use Description below any widget for longer help.
@@ -247,7 +251,7 @@ Common options include Text for display or search, Disabled, Tooltip, Width, Hei
 | Description(id, text), Code(id, text) | Wrapped help or monospace text |
 | Separator(id), Spacer(id, height), Spinner(id) | Divider, empty pixels or loading indicator |
 | Image, Icon | Icon accepts a Lucide name, numeric asset ID or Roblox content URI. Optional Color and Height. |
-| Button, IconButton | Text, Icon, Primary, Selected, Color, TextColor. Omit Text for an icon-only button. |
+| Button, IconButton | Text, Icon, Primary, Selected, Color, TextColor, DoubleClick, DoubleClickTime, ConfirmText, Timer, Cooldown. Omit Text for an icon-only button. |
 | Toggle, Checkbox, Radio | Boolean for Toggle and Checkbox. Set Checkmark = true to draw a tick instead of a solid selected square. Bind radio choices to the same State and supply a different Value for each. |
 | Slider, RangeSlider | Min, Max, Step, Suffix. Scalar or ordered pair of numbers. Default bounds 0–100 and step 1. |
 | Input, Search | Placeholder, Multiline, Live, Numeric, Min, Max, Step. Text changes live by default. Numeric values commit on focus loss. Search adds a search icon and returns the query. |
@@ -257,6 +261,16 @@ Common options include Text for display or search, Disabled, Tooltip, Width, Hei
 | Progress | Value, Min, Max, Suffix, Color |
 | Status, Badge | Text, Color and optional Icon |
 | Table(id, rows) | Array of string arrays with a bold header row |
+
+### Button activation
+
+```lua
+if Vanta.Button("Apply", { Text = "Apply", DoubleClick = true, Timer = 3, Cooldown = 5 }).Clicked then
+    ApplySettings()
+end
+```
+
+`Timer` locks the button for a number of seconds when its page first becomes active after mounting or when the duration changes. `DoubleClick` requires two activations within `DoubleClickTime` seconds (default 0.45). The first shows `ConfirmText` (default Click Again). `Cooldown` locks the button after success, even across hiding and reopening the window. Both locks display remaining seconds. Explicit `Disabled` still takes priority. See Motion in the preview.
 
 ## Linked controls
 

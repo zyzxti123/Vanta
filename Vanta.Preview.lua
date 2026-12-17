@@ -563,6 +563,14 @@ do
                         Vanta.Notify({ Title = "VisualTweens", Description = "Preview notification", Type = "Success" })
                     end
                 end)
+                Vanta.Section("Activation", { Text = "Button Activation", Icon = "timer" }, function(): ()
+                    if Vanta.Button("Double", { Text = "Double Click", DoubleClick = true }).Clicked then
+                        Vanta.Notify({ Title = "Double Click", Description = "Action confirmed", Type = "Success" })
+                    end
+                    if Vanta.Button("Timer", { Text = "Timed Action", Timer = 3, Cooldown = 5 }).Clicked then
+                        Vanta.Notify({ Title = "Timed Action", Description = "Available again in 5 seconds" })
+                    end
+                end)
             end)
 
             Vanta.Tab("Windows", { Text = "Windows", Icon = "panels-top-left" }, function(): ()

@@ -667,6 +667,10 @@ do
             Render.Set(node, key, value)
         end
         if not node.Data.Mounted then
+            if parent.Data and parent.Data.Decoration then
+                node.Data.Decoration = parent.Data.Decoration
+                node.Data.Decoration[node] = true
+            end
             node.Object.Parent = parent.Object
             node.Data.Mounted = true
         end
@@ -700,6 +704,23 @@ do
     end
 
     function Render.Clean(): ()
+        -- Snapshot before destroying any ancestor, then restore after automatic canvas layout.
+        for node, offsets in Execution.ScrollFrames do
+            local data = node.Data
+            local frame = node.Object
+            if node.Frame ~= Execution.Frame then
+                local position = data.Restore or frame.CanvasPosition
+                offsets[node.Path] = if position ~= Vector2.zero then position else nil
+                Execution.ScrollFrames[node] = nil
+            elseif data.Restore then
+                local target = data.Restore
+                frame.CanvasPosition = target
+                if (frame.CanvasPosition - target).Magnitude < 1 or Execution.FrameTime >= data.RestoreUntil then
+                    data.Restore = nil
+                end
+            end
+        end
+
         -- Release external resources before an ancestor can destroy the component's frame.
         for node, dispose in Execution.Disposers do
             if node.Frame ~= Execution.Frame then
@@ -723,6 +744,9 @@ do
                 end
                 if path:match("^/Popup%d+/") then
                     States[path] = nil
+                end
+                if node.Data.Decoration then
+                    node.Data.Decoration[node] = nil
                 end
                 node.Object:Destroy()
                 Nodes[path] = nil
@@ -1108,6 +1132,15 @@ do
     end
 
     function Render.Scroll(node: Node, _horizontal: boolean?): ()
+        local window = Interface.Window
+        if window and not Execution.ScrollFrames[node] then
+            window.Offsets = window.Offsets or {}
+            Execution.ScrollFrames[node] = window.Offsets
+            node.Data.Restore = window.Offsets[node.Path]
+            node.Data.RestoreUntil = Execution.FrameTime + 0.5
+            window.Offsets[node.Path] = nil
+        end
+
         Render.Set(node, "CanvasSize", Offset(0, 0))
         Render.Set(node, "ScrollBarThickness", 3)
         Render.Set(node, "ScrollBarImageColor3", Theme.Secondary)
@@ -1507,6 +1540,35 @@ do
     function Vanta.Button(id: string, options: Options): Result
         local node = Render.Item(id, "Button", options, Theme.Height, "TextButton")
         local style = table.clone(options)
+        local data = node.Data
+        local now = Execution.FrameTime
+        local active = not Interface.Page or Interface.Page.Props.Interactable
+        if options.Timer or options.Cooldown then
+            local timer = math.max(0, options.Timer or 0)
+            if data.Timer ~= timer then
+                data.Timer = timer
+                data.Unlock = nil
+            end
+            if active and not data.Unlock then
+                data.Unlock = now + timer
+            end
+            local deadline = math.max(data.Unlock or now + timer, Execution.Cooldowns[node.Path] or 0)
+            local remaining = math.ceil(deadline - now)
+            if remaining > 0 then
+                style.Disabled = true
+                style.Text = if style.Text then `{style.Text} ({remaining}s)` else `{remaining}s`
+                style.Icon = nil
+            end
+        else
+            data.Timer = nil
+        end
+        if data.ArmedUntil and (style.Disabled or not active or not options.DoubleClick or now > data.ArmedUntil) then
+            data.ArmedUntil = nil
+        end
+        if data.ArmedUntil then
+            style.Text = options.ConfirmText or "Click Again"
+            style.Icon = nil
+        end
         if options.Primary then
             style.Bold = true
         end
@@ -1514,23 +1576,36 @@ do
         -- Animate only the backing plate so text never reflows during a press.
         local surface = Render.Box(node, "Surface", Offset(2 * press, 2 * press), Rect(1, -4 * press, 1, -2 * press))
         Render.Set(surface, "ZIndex", 0)
-        Render.Action(node, style, function(): () end, options.Selected or options.Primary, surface)
-        local color = options.TextColor or Theme.Text
-        if options.Icon and not options.Text then
+        Render.Action(node, style, function(): ()
+            local time = os.clock()
+            if options.DoubleClick and (not data.ArmedUntil or time > data.ArmedUntil) then
+                data.ArmedUntil = time + (options.DoubleClickTime or 0.45)
+                data.Clicked = false
+                return
+            end
+
+            data.ArmedUntil = nil
+            if options.Cooldown and options.Cooldown > 0 then
+                Execution.Cooldowns[node.Path] = time + options.Cooldown
+                data.Disabled = true
+            end
+        end, options.Selected or options.Primary, surface)
+        local color = if style.Disabled then Theme.Secondary else options.TextColor or Theme.Text
+        if style.Icon and not style.Text then
             local size = Theme.IconSize
-            Render.Image(node, "Symbol", options.Icon, Rect(0.5, -size / 2, 0.5, -size / 2), Offset(size, size), color)
+            Render.Image(node, "Symbol", style.Icon, Rect(0.5, -size / 2, 0.5, -size / 2), Offset(size, size), color)
         else
             style.Align = Enum.TextXAlignment.Center
             local caption = Render.Text(
                 node,
                 "Centered",
                 style.Text or "",
-                if options.Icon then Rect(0.5, (Theme.IconSize + 8) / 2, 0, 0) else Offset(0, 0),
-                Rect(1, if options.Icon then -Theme.IconSize - 16 else 0, 1, 0),
-                { Bold = style.Bold, Align = style.Align, Color = if options.Disabled then Theme.Secondary else color }
+                if style.Icon then Rect(0.5, (Theme.IconSize + 8) / 2, 0, 0) else Offset(0, 0),
+                Rect(1, if style.Icon then -Theme.IconSize - 16 else 0, 1, 0),
+                { Bold = style.Bold, Align = style.Align, Color = color }
             )
-            Render.Set(caption, "AnchorPoint", if options.Icon then Vector2.new(0.5, 0) else Vector2.zero)
-            if options.Icon then
+            Render.Set(caption, "AnchorPoint", if style.Icon then Vector2.new(0.5, 0) else Vector2.zero)
+            if style.Icon then
                 local size = Theme.IconSize
                 local width = caption.Object.TextBounds.X
 
@@ -1576,7 +1651,9 @@ do
             })
             local animated = options.Animated ~= false and Theme.Animate and Theme.Sweep > 0
             local visible = not Interface.Page or Interface.Page.Object.Visible
-            local phase = if animated then (Execution.FrameTime - Execution.Started) * math.pi / Theme.Sweep else 0
+            local rate = math.clamp(options.EffectFPS or (Interface.Window and Interface.Window.EffectFPS) or 24, 1, 60)
+            local elapsed = math.floor((Execution.FrameTime - Execution.Started) * rate) / rate
+            local phase = if animated then elapsed * math.pi / Theme.Sweep else 0
             local curve
             if waves.Data.Phase == nil or (visible and waves.Data.Phase ~= phase) then
                 waves.Data.Phase = phase
@@ -2778,33 +2855,12 @@ do
         return fullHeight
     end
 
-    local RippleLight = NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 0.87),
-        NumberSequenceKeypoint.new(0.24, 0.54),
-        NumberSequenceKeypoint.new(0.44, 0.26),
-        NumberSequenceKeypoint.new(0.5, 0),
-        NumberSequenceKeypoint.new(0.59, 0.48),
-        NumberSequenceKeypoint.new(1, 0.9),
+    local ContactMask = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.16, 0),
+        NumberSequenceKeypoint.new(0.84, 0),
+        NumberSequenceKeypoint.new(1, 1),
     })
-
-    local function ContactMask(layer: Node, first: number, last: number): ()
-        local data = layer.Data
-        local a = math.clamp(first, 0.001, 0.997)
-        local b = math.clamp(last, a + 0.001, 0.999)
-        if data.First ~= first or data.Last ~= last then
-            data.First, data.Last = first, last
-            local fade = math.min(0.045, (b - a) * 0.4)
-            data.Mask = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 1),
-                NumberSequenceKeypoint.new(a, 1),
-                NumberSequenceKeypoint.new(a + fade, 0),
-                NumberSequenceKeypoint.new(b - fade, 0),
-                NumberSequenceKeypoint.new(b, 1),
-                NumberSequenceKeypoint.new(1, 1),
-            })
-        end
-        Render.Node(layer, "Contact", "UIGradient", { Rotation = 90, Transparency = data.Mask })
-    end
 
     local function Lightning(wave: Options): ()
         local count = wave.Segments
@@ -2833,7 +2889,6 @@ do
             trail[index] = Path2DControlPoint.new(point)
         end
         wave.Trail = trail
-        wave.Head = trail[7].Position.X.Scale
 
         for fork, spec in wave.Forks do
             local root = points[spec.Root].Position
@@ -2868,20 +2923,35 @@ do
         local sweep = Render.Box(side, "Sweep", Offset(0, header), Rect(1, 0, 0, room), "CanvasGroup")
         Render.Set(sweep, "ZIndex", 0)
         Render.Set(sweep, "Interactable", false)
-        -- Cap the combined brightness even when all four paths cross.
+        -- Cap the combined brightness when paths cross.
         Render.Set(sweep, "GroupTransparency", 0.48)
-        Render.Node(sweep, "Fade", "UIGradient", { Rotation = 90, Transparency = SidebarMask })
-        local animated = Theme.Animate and options.Animated ~= false and Theme.Sweep > 0
+        local animated = Theme.Animate and options.Animated ~= false and Theme.Sweep > 0 and not Interface.Window.Transitioning
         local data = sweep.Data
-        local dt = math.min(0.1, Execution.FrameTime - (data.Last or Execution.FrameTime))
-        data.Last = Execution.FrameTime
         local period = math.max(5, Theme.Sweep * 4.5)
         data.Random = data.Random or Random.new()
         local count = math.clamp(math.floor(options.WaveCount or 6), 1, 8)
         local width = math.max(1, side.Object.AbsoluteSize.X)
+        local rate = math.clamp(options.EffectFPS or 24, 1, 60)
+        local tickIndex = if animated then math.floor((Execution.FrameTime - Execution.Started) * rate) else -1
+        local sameLayout = data.Width == width and data.Room == room and data.Count == count
+        local sameTheme = data.Accent == Theme.Accent and data.Sidebar == Theme.Sidebar and data.Glow == Theme.Glow
+        if data.Tick == tickIndex and sameLayout and sameTheme then
+            for child in data.Decoration do
+                child.Frame = Execution.Frame
+            end
+            return
+        end
+
+        data.Decoration = data.Decoration or {}
+        data.Tick = tickIndex
+        data.Width, data.Room, data.Count = width, room, count
+        data.Accent, data.Sidebar, data.Glow = Theme.Accent, Theme.Sidebar, Theme.Glow
+        local dt = math.min(math.max(0.15, 1 / rate), Execution.FrameTime - (data.Last or Execution.FrameTime))
+        data.Last = Execution.FrameTime
+        Render.Node(sweep, "Fade", "UIGradient", { Rotation = 90, Transparency = SidebarMask })
         local layers: { Node } = {}
         for strand = 1, count do
-            layers[strand] = Render.Box(sweep, "Wave" .. strand, Offset(0, 0), Full, "CanvasGroup")
+            layers[strand] = Render.Node(sweep, "Wave" .. strand, "CanvasGroup", {})
         end
         for strand, layer in layers do
             local offset = (strand - 0.5) / count
@@ -2946,13 +3016,7 @@ do
                 wave.Drawn = age
                 Lightning(wave)
             end
-            Render.Set(layer, "GroupTransparency", 1 - wave.Strength * (0.66 + 0.32 * wave.Pulse))
-            wave.Light = Render.Box(layer, "Highlight", Offset(0, 0), Full, "CanvasGroup")
-            Render.Node(wave.Light, "Light", "UIGradient", {
-                Rotation = 0,
-                Offset = Vector2.new(wave.Head - 0.5, 0),
-                Transparency = RippleLight,
-            })
+            Render.Set(layer, "GroupTransparency", 1 - wave.Strength * (0.26 + 0.21 * wave.Pulse))
         end
 
         -- Fade only the approaching ends, leaving the rest of each arc free to drift.
@@ -2969,12 +3033,19 @@ do
 
         for index, layer in layers do
             local wave = layer.Data
-            ContactMask(layer, if index == 1 then 0 else wave.Start, if index == count then 1 else wave.End)
             local span = wave.Diameter * wave.Depth
-            local bolt = Render.Box(wave.Light, "Bolt", Rect(0, 0, wave.Y, -span / 2), Rect(1, 0, 0, span))
+            -- Bound each compositing surface to the visible part of its wave.
+            local top = if index == 1 then 0 else wave.Start
+            local bottom = if index == count then 1 else wave.End
+            local layerHeight = math.max(1, math.ceil((bottom - top) * room))
+            Render.Set(layer, "Position", Rect(0, 0, top, 0))
+            Render.Set(layer, "Size", Rect(1, 0, 0, layerHeight))
+            Render.Node(layer, "Contact", "UIGradient", { Rotation = 90, Transparency = ContactMask })
+            local y = (wave.Y - top) * room - span / 2
+            local bolt = Render.Box(layer, "Bolt", Offset(0, y), Rect(1, 0, 0, span))
             local changed = wave.Changed
             local glow = Theme.Glow * (0.75 + 1.65 * wave.Pulse)
-            for order, thickness in { 15, 8, 4, 2, 1 } do
+            for order, thickness in { [2] = 7, [5] = 1 } do
                 local intensity = if order == 5 then 1 else math.min(0.78, glow * 0.074 * order ^ 2)
                 local arc = Render.Node(bolt, "Arc" .. order, "Path2D", {
                     Thickness = thickness,
@@ -3330,6 +3401,8 @@ do
         local size = Vector2.new(window.Size.X, 48 + (window.Size.Y - 48) * expansion)
         local reveal, inset = Render.Loading(node, options, size)
         window.Loading = reveal < 1
+        window.Transitioning = opacity < 1 or expansion < 1 or window.Loading
+        window.EffectFPS = options.EffectFPS
         Render.Set(node, "Interactable", visible and not window.Loading)
         opacity *= reveal
         local point = Utilities.Clamp(window.Position or (viewport - window.Size) / 2, size)
@@ -3489,6 +3562,7 @@ do
                     then window.Top.Object:FindFirstChild("Sub:" .. target.Tab .. ":" .. target.Sub)
                     else nil
                 if targetTab then
+                    window.Top.Data.Restore = nil
                     local tabs = window.Top.Object
                     tabs.CanvasPosition = Vector2.new(
                         math.max(0, tabs.CanvasPosition.X + targetTab.AbsolutePosition.X - tabs.AbsolutePosition.X - 3),
@@ -3500,6 +3574,7 @@ do
                     and target.Node.Object:IsDescendantOf(target.Page.Object)
 
                 if canScroll then
+                    target.Page.Data.Restore = nil
                     local page = target.Page.Object
                     local y = target.Node.Object.AbsolutePosition.Y - page.AbsolutePosition.Y + page.CanvasPosition.Y
                     page.CanvasPosition = Vector2.new(0, math.max(0, y - 10))
@@ -4073,12 +4148,24 @@ do
         local name = Vanta.State(path .. ":Name", "")
         local selected = Vanta.State(path .. ":Selected", "")
         local json = Vanta.State(path .. ":JSON", "")
-        local confirm = Vanta.State(path .. ":Confirm", "")
         local ready = Vanta.State(path .. ":Ready", false)
 
         local function report(title: string, ok: boolean, message: string?): ()
-            confirm:Set("")
             Vanta.Notify({ Title = title, Type = if ok then "Success" else "Error", Description = message })
+        end
+
+        local function confirm(action: string, message: string, apply: () -> (boolean, string?), _danger: boolean?): ()
+            Vanta.Dialog({
+                Title = action,
+                Description = message,
+                Buttons = { "Cancel", "Confirm" },
+                Danger = _danger,
+                Submit = function(choice: string): ()
+                    if choice == "Confirm" then
+                        report(action, apply())
+                    end
+                end,
+            })
         end
 
         if not ready:Get() then
@@ -4105,7 +4192,6 @@ do
             end)
             if not table.find(Config.Names, selected:Get()) then
                 selected:Set(Config.Names[1] or "")
-                confirm:Set("")
             end
             Vanta.Dropdown("Profiles", {
                 Items = Config.Names,
@@ -4118,22 +4204,19 @@ do
             Vanta.Row("Actions", 4, function(): ()
                 local disabled = key == ""
                 if Vanta.Button("Load", { Text = "Load", Disabled = disabled }).Clicked then
-                    report("Load Config", Config.Load(key))
+                    confirm("Load Config", `Apply "{key}" and replace your current settings?`, function(): (boolean, string?)
+                        return Config.Load(key)
+                    end)
                 end
                 if Vanta.Button("Overwrite", { Text = "Overwrite", Disabled = disabled }).Clicked then
-                    report("Overwrite Config", Config.Save(key, true))
+                    confirm("Overwrite Config", `Replace "{key}" with your current settings?`, function(): (boolean, string?)
+                        return Config.Save(key, true)
+                    end, true)
                 end
-                local deleting = confirm:Get() == key and not disabled
-                if Vanta.Button("Delete", {
-                    Text = if deleting then "Confirm Delete" else "Delete",
-                    Disabled = disabled,
-                    Danger = true,
-                }).Clicked then
-                    if deleting then
-                        report("Delete Config", Config.Delete(key))
-                    else
-                        confirm:Set(key)
-                    end
+                if Vanta.Button("Delete", { Text = "Delete", Disabled = disabled, Danger = true }).Clicked then
+                    confirm("Delete Config", `Permanently delete "{key}"?`, function(): (boolean, string?)
+                        return Config.Delete(key)
+                    end, true)
                 end
                 if Vanta.Button("Refresh", { Text = "Refresh", Icon = "refresh-cw" }).Clicked then
                     report("Refresh List", Config.Refresh())
@@ -4141,17 +4224,24 @@ do
             end)
             Vanta.Row("Startup", 2, function(): ()
                 if Vanta.Button("Set", { Text = "Set as Autoload", Disabled = key == "" }).Clicked then
-                    report("Set Autoload", Config.SetAutoload(key))
+                    confirm("Set Autoload", `Load "{key}" automatically on startup?`, function(): (boolean, string?)
+                        return Config.SetAutoload(key)
+                    end)
                 end
                 if Vanta.Button("Clear", { Text = "Reset Autoload", Disabled = Config.Autoload == "" }).Clicked then
-                    report("Reset Autoload", Config.SetAutoload())
+                    confirm("Reset Autoload", "Stop loading a profile on startup?", function(): (boolean, string?)
+                        return Config.SetAutoload()
+                    end)
                 end
             end)
             Vanta.Description("Auto", "Current autoload: " .. (if Config.Autoload == "" then "None" else Config.Autoload))
             Vanta.Input("Data", { State = json, Save = false, Placeholder = "Config JSON", Live = false })
             Vanta.Row("Transfer", 2, function(): ()
                 if Vanta.Button("Import", { Text = "Import JSON", Icon = "upload" }).Clicked then
-                    report("Import Config", Config.Import(json:Get()))
+                    local source = json:Get()
+                    confirm("Import Config", "Apply the imported settings to this session?", function(): (boolean, string?)
+                        return Config.Import(source)
+                    end)
                 end
                 if Vanta.Button("Export", { Text = "Export JSON", Icon = "download" }).Clicked then
                     local ok, value = pcall(Config.Export)
@@ -4636,6 +4726,11 @@ do
         assert(Execution.Screen, "Start Vanta first")
         Execution.Frame += 1
         Execution.FrameTime = os.clock()
+        for path, deadline in Execution.Cooldowns do
+            if Execution.FrameTime >= deadline then
+                Execution.Cooldowns[path] = nil
+            end
+        end
         Execution.Frames += 1
         local elapsed = Execution.FrameTime - Execution.Sample
         if elapsed >= 0.5 then
@@ -4769,6 +4864,8 @@ do
         Execution.Parent = options.Parent
         Execution.Watermarks = {}
         Execution.Disposers = {}
+        Execution.ScrollFrames = {}
+        Execution.Cooldowns = {}
         Execution.Draw = draw
         Execution.Frame, Execution.Serial, Execution.Z = 0, 0, 0
         Execution.Shortcuts = {}
