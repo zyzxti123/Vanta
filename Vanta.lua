@@ -675,7 +675,6 @@ do
             return
         end
 
-        node.Props[key] = value
         local tween = node.Tweens[key]
         if tween then
             tween:Cancel()
@@ -688,6 +687,7 @@ do
         else
             node.Object[key] = value
         end
+        node.Props[key] = value
     end
 
     local function DrawClick(node: Node): ()
@@ -4165,8 +4165,73 @@ do
 
 
 
+    local RenderErrors: { string } = {}
+
+    function Vanta.GetRenderErrors(): { string }
+        return table.clone(RenderErrors)
+    end
+
+    local function ConnectRenderer(screen: ScreenGui): RBXScriptConnection
+        local running = false
+        local retryAt, failures = 0, 0
+        local spare = {}
+        local warnings: { string } = {}
+        local resetAt = 0
+        local function report(message: unknown): string
+            local trace = debug.traceback(tostring(message), 2)
+            local index = table.find(RenderErrors, trace)
+            if index then
+                table.remove(RenderErrors, index)
+            end
+            RenderErrors[2] = RenderErrors[1]
+            RenderErrors[1] = trace
+            local now = os.clock()
+            if now >= resetAt then
+                table.clear(warnings)
+                resetAt = now + 10
+            end
+            if #warnings < 2 and not table.find(warnings, trace) then
+                table.insert(warnings, trace)
+                warn(`Vanta render failed, retrying: {trace}`)
+            end
+            return trace
+        end
+
+        return Services.Run.RenderStepped:Connect(function(): ()
+            if running or os.clock() < retryAt or Execution.Screen ~= screen then
+                return
+            end
+
+            running = true
+            local previous = Theme
+            local font, bold = previous.Font, previous.Bold
+            local windows = Interface.Windows
+            spare, Execution.Shortcuts = Execution.Shortcuts, spare
+            local ok = xpcall(Vanta.Step, report)
+            running = false
+            if Execution.Screen ~= screen then
+                return
+            end
+            if ok then
+                failures = 0
+                return
+            end
+
+            -- Discard unfinished scopes without destroying the mounted UI or its input connections.
+            Theme = previous
+            Theme.Font, Theme.Bold = font, bold
+            Interface = { Root = Interface.Root, Windows = windows }
+            spare, Execution.Shortcuts = Execution.Shortcuts, spare
+            Execution.Drag, Execution.Binding, Execution.Popup = nil, nil, nil
+            local now = os.clock()
+            failures = math.min(failures + 1, 6)
+            retryAt = now + (if failures == 1 then 0 else math.min(1, 0.05 * 2 ^ (failures - 2)))
+        end)
+    end
+
     function Vanta.Start(draw: Body, _options: Options?): ScreenGui
         Vanta.Shutdown()
+        table.clear(RenderErrors)
         local options: Options = _options or {}
         Utilities.StartConfig(options)
         Execution.Started = os.clock()
@@ -4225,19 +4290,7 @@ do
         Execution.Connections = connections
 
         if not options.Manual then
-            table.insert(connections, Services.Run.RenderStepped:Connect(function(): ()
-                local previous = Theme
-                local ok, message = xpcall(function(): boolean
-                    Vanta.Step()
-                    return true
-                end, debug.traceback)
-
-                if not ok then
-                    Theme = previous
-                    Vanta.Shutdown()
-                    warn(`Vanta stopped: {message}`)
-                end
-            end))
+            table.insert(connections, ConnectRenderer(screen))
         end
 
         return screen

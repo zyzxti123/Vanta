@@ -78,7 +78,9 @@ Use `Logo = "@Brand"` on a window or `Icon = "@Brand"` on controls and the water
 - Declare the entire tree in draw. Bodies run each frame, including hidden tabs and collapsed sections so that search can index them. Avoid yields and guard side effects with events. Omit a widget to destroy its GUI at the end of the frame. Use stable, unique IDs per scope without slashes. Use data IDs instead of row indices for reorderable lists.
 - `State(id, initial)` returns the existing state for a session-global ID or creates one. `state:Get()` reads it. `state:Set(value)` returns whether the value changed. Replace tables to publish changes. `state:Subscribe(callback)` returns an unsubscribe function. `Forget(id)` drops the registry reference. Without an explicit State, input values use the widget path and Default. Use explicit State for sharing across paths.
 - Interactive results expose Value, Clicked, Changed, Hovered and Instance. Clicked and Changed are edge flags consumed by the declaration. Changed reports input edits. Subscribe for programmatic changes. A shared State may already be updated before a later control is drawn.
-- `Shutdown()` disconnects runtime signals, cancels transitions, destroys owned GUI and clears session registries. Unsubscribe listeners from any externally retained state. Call Shutdown outside the draw callback. Automatic rendering stops and reports a traceback on a drawing error.
+- `Shutdown()` disconnects runtime signals, cancels transitions, destroys owned GUI and clears session registries. Unsubscribe listeners from any externally retained state. Call Shutdown outside the draw callback.
+- Automatic rendering keeps the GUI mounted after a draw exception and retries on the next frame. Repeated failures slow retries to at most one per second. The UI can remain partially drawn until the failing operation succeeds. Manual `Step()` calls still propagate errors to the caller.
+- `GetRenderErrors()` returns a copy of the two most recent distinct automatic render tracebacks, newest first. The next `Start()` clears them. Console warnings are limited to two distinct errors per ten seconds.
 
 ## Windows and layout
 
