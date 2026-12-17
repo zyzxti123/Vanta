@@ -18,7 +18,7 @@ do
     assert(calls == 1 and Vanta.State("Feature", true) == state)
 
     local function draw(): ()
-        Vanta.Window("Test", { Sidebar = false }, function(): ()
+        Vanta.Window("Test", { Sidebar = false, Loading = false }, function(): ()
             if visible then
                 Vanta.Toggle("Feature", { Text = "Enable Feature", State = state })
             end
@@ -266,6 +266,66 @@ do
         assert(mark:IsDescendantOf(screen) and not hud.Parent)
         Vanta.Shutdown()
         assert(not mark.Parent)
+    end)
+end
+--#endregion
+
+--#region Loading
+do
+    local function drawDefaults(): ()
+        Vanta.Window("Default", { Subtitle = "Game Name" }, function(): () end)
+        Vanta.Window("Plain", { Loading = false, Effects = false }, function(): () end)
+    end
+
+    Vanta.Style({ Animate = true }, function(): ()
+        local screen = Vanta.Start(drawDefaults, { Manual = true, Name = "VantaDefaultTests" })
+        Vanta.Step()
+        local main = assert(screen:FindFirstChild("Window:Default", true))
+        local plain = assert(screen:FindFirstChild("Window:Plain", true))
+        assert(main:FindFirstChild("Loading") and main:FindFirstChild("Wave4", true))
+        assert(not plain:FindFirstChild("Loading") and not plain:FindFirstChild("Sweep", true))
+        Vanta.Shutdown()
+    end)
+
+    local loader = Vanta.CreateLoading({ TotalSteps = 5, CurrentStep = 2 })
+    assert(loader.Progress == 0.4)
+    loader:SetTotalSteps(8)
+    assert(loader.Progress == 0.25)
+    loader:SetCurrentStep(6)
+    assert(loader.Progress == 0.75)
+    loader:SetMessage("Preparing Interface")
+    loader:SetDescription("Loading icons")
+    loader:SetProgress(42)
+    assert(loader.Progress == 0.42 and loader.Status == "Preparing Interface" and loader.Description == "Loading icons")
+    loader:Finish()
+    assert(loader.Progress == 1)
+
+    local progress = 0.42
+    local function draw(): ()
+        Vanta.Window("Launch", {
+            Loading = { Progress = progress, Status = "Preparing Assets" },
+            Effects = true,
+            WaveCount = 2,
+        }, function(): () end)
+    end
+
+    Vanta.Style({ Animate = false }, function(): ()
+        local screen = Vanta.Start(draw, { Manual = true, Name = "VantaLoadingTests" })
+        Vanta.Step()
+        local window = assert(screen:FindFirstChild("Window:Launch", true)) :: Frame
+        local card = assert(window:FindFirstChild("Loading"))
+        local percent = assert(card:FindFirstChild("Percent", true)) :: TextLabel
+        local shell = assert(window:FindFirstChild("Shell", true)) :: Frame
+        assert(percent.Text == "42%" and not window.Interactable and not shell.Visible)
+        local sweep = assert(shell:FindFirstChild("Sweep", true))
+        assert(sweep:FindFirstChild("Wave2") and not sweep:FindFirstChild("Wave3"))
+        progress = 1
+        Vanta.Step()
+        assert(window.Interactable and shell.Visible and not card.Parent and not window:FindFirstChild("Backdrop"))
+        progress = 0
+        Vanta.Step()
+        assert(not window:FindFirstChild("Loading"))
+        Vanta.Shutdown()
     end)
 end
 --#endregion

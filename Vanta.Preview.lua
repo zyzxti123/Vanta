@@ -349,7 +349,7 @@ do
             Size = Vector2.new(1050, 760),
             MinSize = Vector2.new(925, 390),
             SidebarWidth = 178,
-            Effects = true,
+            Loading = { Duration = 3, Status = "Preparing Interface" },
         }, function(): ()
             Vanta.Tab("Home", { Text = "Main", Icon = "layers" }, function(): ()
                 Vanta.SubTab("General", { Text = "General", Icon = "settings" }, Preview.Home)
@@ -479,7 +479,13 @@ do
             end)
         end)
 
-        Vanta.Window("Inspector", { State = auxiliary, Sidebar = false, Key = Enum.KeyCode.F8, Position = Vector2.new(55, 65) }, function(): ()
+        Vanta.Window("Inspector", {
+            State = auxiliary,
+            Sidebar = false,
+            Loading = false,
+            Key = Enum.KeyCode.F8,
+            Position = Vector2.new(55, 65),
+        }, function(): ()
             Vanta.Section("Shared", { Text = "Shared State" }, function(): ()
                 Vanta.Slider("Speed", { Text = "Speed", State = Vanta.State("Speed", 1.5), Min = 0, Max = 3, Step = 0.1 })
             end)

@@ -94,7 +94,41 @@ Functions use `(id, options, body)` for scopes and `(id, options)` for leaf widg
 | Accordion(id, entries) | Each entry has Text, optional Id and Body. Opens one entry at a time. |
 | Banner | Text supports rich text. Description, Color, Icon, Height, Effects, Animated, Body and Columns customize art and optional actions. Emblem = true draws the built-in metallic tile. Animated = false freezes the wave and gradient. |
 
-Sidebar titles and subtitles wrap automatically. Use `WrapHeader = false` for one line per field. The default header shows the Vanta mark and a divider. Set Logo to an asset or Lucide name, Logo = false for text only, Title = false without a subtitle for the mark alone, or Header = false to remove the whole block. HeaderDivider = false hides the divider. With Effects = true, four soft ripples pulse at different speeds behind the sidebar controls. WaveCount accepts 1–4. Animated = false freezes the rings.
+Sidebar titles and subtitles wrap automatically. Use `WrapHeader = false` for one line per field. The default header shows the Vanta mark and a divider. Set Logo to an asset or Lucide name, Logo = false for text only, Title = false without a subtitle for the mark alone, or Header = false to remove the whole block. HeaderDivider = false hides the divider. Window effects are enabled by default. Set `Effects = false` to disable the decorative layers. By default, four soft ripples pulse at different speeds behind the sidebar controls. WaveCount accepts 1–4. Animated = false freezes the rings.
+
+Each sidebar pulse picks a new speed, angle and direction between cycles. At the default Sweep setting, expansion takes about 11–17 seconds followed by a short randomized pause.
+
+### Optional loading screen
+
+Windows open by default with a timed 2.4-second intro followed by a 0.9-second reveal. The card expands once per mounted window. Hiding and reopening the window does not replay it. Set `Loading = false` to skip the intro, for example on auxiliary windows.
+
+```luau
+Vanta.Window("Main", {
+    Title = "Vanta",
+    Loading = { Duration = 3, Status = "Preparing Interface" },
+}, DrawMain)
+```
+
+For real work, pass `Loading = { Progress = fraction, Status = currentTask }` on each draw. Progress overrides Duration and holds the card until it reaches 1. Update the fraction from 0 to 1 outside the draw callback. The window body keeps rendering behind the card with input disabled. Title and Logo inside Loading override the window branding. With animations disabled, the timed intro is skipped and manual progress still waits for completion.
+
+For step-based loading, create a controller once and pass it as the window's Loading option on every draw. Update it from your initialization code.
+
+```luau
+local loader = Vanta.CreateLoading({ Title = "Vanta", TotalSteps = 5 })
+Vanta.Start(function(): ()
+    Vanta.Window("Main", { Loading = loader }, DrawMain)
+end)
+
+loader:SetMessage("Preparing Interface")
+loader:SetDescription("Loading fonts and icons")
+loader:SetCurrentStep(3) -- 60%
+-- Use SetProgress(82) to specify a percentage directly.
+-- Call loader:Finish() when initialization completes.
+```
+
+`SetProgress` takes 0–100. The raw `Progress` option takes 0–1. `SetTotalSteps` keeps the current step and recalculates the fraction. Reaching the final step or 100% starts the reveal automatically. The loading card has no icon by default. Supply Logo to show a small icon beside the title.
+
+### Sections
 
 Sections grow with their content by default. To scroll the body beneath a fixed header, set `Scroll = "Vertical"` or `Scroll = "Horizontal"`. ScrollHeight sets the body height in pixels and defaults to 150. Horizontal items use ItemWidth (160 by default) unless a child declares Width. Standalone Scroll accepts `Direction = "Horizontal"` and ItemWidth.
 
@@ -171,7 +205,7 @@ end
 
 The single script adapts hover highlighting, pulse and press effects from [VisualTweens](https://github.com/text21/VisualTweens) under the MIT license. The VisualTweens region uses the existing node event handlers and cancels pulse tweens on exit or disposal. Glow controls highlight strength. Hover and Press are durations in seconds. Animate = false turns off transitions.
 
-Use Opening and Closing for window visibility, Tab for page transitions and the sidebar marker, Collapse for sections, trees and accordions, Click for activation feedback, Toast for notifications, and Sweep for a single pass of decorative light. Durations use seconds. Lazy pages stay mounted until their exit animation finishes. Effects enables the window edge and sidebar arcs. The Motion page in the preview adjusts Tab and Collapse together.
+Use Opening and Closing for window visibility, Tab for page transitions and the sidebar marker, Collapse for sections, trees and accordions, Click for activation feedback, Toast for notifications, and Sweep for a single pass of decorative light. Durations use seconds. Lazy pages stay mounted until their exit animation finishes. The window edge and sidebar arcs are enabled by default. The Motion page in the preview adjusts Tab and Collapse together.
 
 Keep declaring Window and set its boolean State to false to animate closing. Removing the declaration destroys it immediately. Reopening during a transition reverses from the current opacity. A closing window stays mounted and non-interactive until the transition ends. Fully opaque windows leave the temporary CanvasGroup after the fade to keep text sharp.
 

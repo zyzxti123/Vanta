@@ -70,347 +70,237 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 ]]
     -- Each atlas stores name:x:y entries for 48 px tiles.
 
+    -- All nine sheets use the same tile order.
+    local Origins = {
+        771, 0, 0, 771, 771, 257, 257, 771, 771, 514, 514, 771, 820, 0, 771, 49, 49, 771, 0, 820, 820, 257, 771, 306,
+        306, 771, 257, 820, 820, 514, 771, 563, 563, 771, 514, 820, 869, 0, 820, 49, 771, 98, 98, 771, 49, 820,
+        0, 869, 869, 257, 820, 306, 771, 355, 355, 771, 306, 820, 257, 869, 869, 514, 820, 563, 771, 612, 612, 771,
+        563, 820, 514, 869, 918, 0, 869, 49, 820, 98, 771, 147, 147, 771, 98, 820, 49, 869, 0, 918, 918, 257,
+        869, 306, 820, 355, 771, 404, 404, 771, 355, 820, 306, 869, 257, 918, 918, 514, 869, 563, 820, 612, 771, 661,
+        661, 771, 612, 820, 563, 869, 514, 918, 967, 0, 918, 49, 869, 98, 820, 147, 771, 196, 196, 771, 147, 820,
+        98, 869, 49, 918, 0, 967, 967, 257, 918, 306, 869, 355, 820, 404, 771, 453, 453, 771, 404, 820, 355, 869,
+        306, 918, 257, 967, 967, 514, 918, 563, 869, 612, 820, 661, 771, 710, 710, 771, 661, 820, 612, 869, 563, 918,
+        514, 967, 967, 49, 918, 98, 869, 147, 820, 196, 196, 820, 147, 869, 98, 918, 49, 967, 967, 306, 918, 355,
+        869, 404, 820, 453, 453, 820, 404, 869, 355, 918, 306, 967, 967, 563, 918, 612, 869, 661, 820, 710, 771, 759,
+        710, 820, 661, 869, 612, 918, 563, 967, 967, 98, 918, 147, 869, 196, 196, 869, 147, 918, 98, 967, 967, 355,
+        918, 404, 869, 453, 453, 869, 404, 918, 355, 967, 967, 612, 918, 661, 869, 710, 820, 759, 771, 808, 710, 869,
+        661, 918, 612, 967, 967, 147, 918, 196, 196, 918, 147, 967, 967, 404, 918, 453, 453, 918, 404, 967, 967, 661,
+        918, 710, 869, 759, 820, 808, 771, 857, 710, 918, 661, 967, 967, 196, 196, 967, 967, 453, 453, 967, 967, 710,
+        918, 759, 869, 808, 820, 857, 771, 906, 710, 967, 967, 759, 918, 808, 869, 857, 820, 906, 771, 955, 967, 808,
+        918, 857, 869, 906, 820, 955, 967, 857, 918, 906, 869, 955, 967, 906, 918, 955, 967, 955,
+    }
+
     local function RegisterAtlas(asset: number, entries: string): ()
-        for name, x, y in entries:gmatch("([^%s:]+):(%d+):(%d+)") do
-            Icons[name] = { asset, assert(tonumber(x)), assert(tonumber(y)) }
+        local index = 1
+        for name in entries:gmatch("%S+") do
+            Icons[name] = { asset, Origins[index], Origins[index + 1] }
+            index += 2
         end
     end
 
     RegisterAtlas(16898612629, [[
-        a-arrow-down:771:0 a-arrow-up:0:771 a-large-small:771:257 accessibility:257:771 activity-square:771:514
-        activity:514:771 air-vent:820:0 airplay:771:49 alarm-check:49:771 alarm-clock-check:0:820
-        alarm-clock-minus:820:257 alarm-clock-off:771:306 alarm-clock-plus:306:771 alarm-clock:257:820
-        alarm-minus:820:514 alarm-plus:771:563 alarm-smoke:563:771 album:514:820 alert-circle:869:0
-        alert-octagon:820:49 alert-triangle:771:98 align-center-horizontal:98:771 align-center-vertical:49:820
-        align-center:0:869 align-end-horizontal:869:257 align-end-vertical:820:306
-        align-horizontal-distribute-center:771:355 align-horizontal-distribute-end:355:771
-        align-horizontal-distribute-start:306:820 align-horizontal-justify-center:257:869
-        align-horizontal-justify-end:869:514 align-horizontal-justify-start:820:563
-        align-horizontal-space-around:771:612 align-horizontal-space-between:612:771 align-justify:563:820
-        align-left:514:869 align-right:918:0 align-start-horizontal:869:49 align-start-vertical:820:98
-        align-vertical-distribute-center:771:147 align-vertical-distribute-end:147:771
-        align-vertical-distribute-start:98:820 align-vertical-justify-center:49:869 align-vertical-justify-end:0:918
-        align-vertical-justify-start:918:257 align-vertical-space-around:869:306 align-vertical-space-between:820:355
-        ambulance:771:404 ampersand:404:771 ampersands:355:820 anchor:306:869 angry:257:918 annoyed:918:514
-        antenna:869:563 anvil:820:612 aperture:771:661 app-window-mac:661:771 app-window:612:820 apple:563:869
-        archive-restore:514:918 archive-x:967:0 archive:918:49 area-chart:869:98 armchair:820:147
-        arrow-big-down-dash:771:196 arrow-big-down:196:771 arrow-big-left-dash:147:820 arrow-big-left:98:869
-        arrow-big-right-dash:49:918 arrow-big-right:0:967 arrow-big-up-dash:967:257 arrow-big-up:918:306
-        arrow-down-0-1:869:355 arrow-down-1-0:820:404 arrow-down-a-z:771:453 arrow-down-circle:453:771
-        arrow-down-from-line:404:820 arrow-down-left-from-circle:355:869 arrow-down-left-square:306:918
-        arrow-down-left:257:967 arrow-down-narrow-wide:967:514 arrow-down-right-from-circle:918:563
-        arrow-down-right-square:869:612 arrow-down-right:820:661 arrow-down-square:771:710 arrow-down-to-dot:710:771
-        arrow-down-to-line:661:820 arrow-down-up:612:869 arrow-down-wide-narrow:563:918 arrow-down-z-a:514:967
-        arrow-down:967:49 arrow-left-circle:918:98 arrow-left-from-line:869:147 arrow-left-right:820:196
-        arrow-left-square:196:820 arrow-left-to-line:147:869 arrow-left:98:918 arrow-right-circle:49:967
-        arrow-right-from-line:967:306 arrow-right-left:918:355 arrow-right-square:869:404 arrow-right-to-line:820:453
-        arrow-right:453:820 arrow-up-0-1:404:869 arrow-up-1-0:355:918 arrow-up-a-z:306:967 arrow-up-circle:967:563
-        arrow-up-down:918:612 arrow-up-from-dot:869:661 arrow-up-from-line:820:710 arrow-up-left-from-circle:771:759
-        arrow-up-left-square:710:820 arrow-up-left:661:869 arrow-up-narrow-wide:612:918
-        arrow-up-right-from-circle:563:967 arrow-up-right-square:967:98 arrow-up-right:918:147 arrow-up-square:869:196
-        arrow-up-to-line:196:869 arrow-up-wide-narrow:147:918 arrow-up-z-a:98:967 arrow-up:967:355
-        arrows-up-from-line:918:404 asterisk:869:453 at-sign:453:869 atom:404:918 audio-lines:355:967
-        audio-waveform:967:612 award:918:661 axe:869:710 axis-3d:820:759 baby:771:808 backpack:710:869
-        badge-alert:661:918 badge-cent:612:967 badge-check:967:147 badge-dollar-sign:918:196 badge-euro:196:918
-        badge-help:147:967 badge-indian-rupee:967:404 badge-info:918:453 badge-japanese-yen:453:918
-        badge-minus:404:967 badge-percent:967:661 badge-plus:918:710 badge-pound-sterling:869:759
-        badge-russian-ruble:820:808 badge-swiss-franc:771:857 badge-x:710:918 badge:661:967 baggage-claim:967:196
-        ban:196:967 banana:967:453 banknote:453:967 bar-chart-2:967:710 bar-chart-3:918:759 bar-chart-4:869:808
-        bar-chart-big:820:857 bar-chart-horizontal-big:771:906 bar-chart-horizontal:710:967 bar-chart:967:759
-        barcode:918:808 baseline:869:857 bath:820:906 battery-charging:771:955 battery-full:967:808
-        battery-low:918:857 battery-medium:869:906 battery-warning:820:955 battery:967:857 beaker:918:906
-        bean-off:869:955 bean:967:906 bed-double:918:955 bed-single:967:955
+        a-arrow-down a-arrow-up a-large-small accessibility activity-square activity air-vent airplay alarm-check
+        alarm-clock-check alarm-clock-minus alarm-clock-off alarm-clock-plus alarm-clock alarm-minus alarm-plus
+        alarm-smoke album alert-circle alert-octagon alert-triangle align-center-horizontal align-center-vertical
+        align-center align-end-horizontal align-end-vertical align-horizontal-distribute-center
+        align-horizontal-distribute-end align-horizontal-distribute-start align-horizontal-justify-center
+        align-horizontal-justify-end align-horizontal-justify-start align-horizontal-space-around
+        align-horizontal-space-between align-justify align-left align-right align-start-horizontal
+        align-start-vertical align-vertical-distribute-center align-vertical-distribute-end
+        align-vertical-distribute-start align-vertical-justify-center align-vertical-justify-end
+        align-vertical-justify-start align-vertical-space-around align-vertical-space-between ambulance ampersand
+        ampersands anchor angry annoyed antenna anvil aperture app-window-mac app-window apple archive-restore
+        archive-x archive area-chart armchair arrow-big-down-dash arrow-big-down arrow-big-left-dash arrow-big-left
+        arrow-big-right-dash arrow-big-right arrow-big-up-dash arrow-big-up arrow-down-0-1 arrow-down-1-0
+        arrow-down-a-z arrow-down-circle arrow-down-from-line arrow-down-left-from-circle arrow-down-left-square
+        arrow-down-left arrow-down-narrow-wide arrow-down-right-from-circle arrow-down-right-square arrow-down-right
+        arrow-down-square arrow-down-to-dot arrow-down-to-line arrow-down-up arrow-down-wide-narrow arrow-down-z-a
+        arrow-down arrow-left-circle arrow-left-from-line arrow-left-right arrow-left-square arrow-left-to-line
+        arrow-left arrow-right-circle arrow-right-from-line arrow-right-left arrow-right-square arrow-right-to-line
+        arrow-right arrow-up-0-1 arrow-up-1-0 arrow-up-a-z arrow-up-circle arrow-up-down arrow-up-from-dot
+        arrow-up-from-line arrow-up-left-from-circle arrow-up-left-square arrow-up-left arrow-up-narrow-wide
+        arrow-up-right-from-circle arrow-up-right-square arrow-up-right arrow-up-square arrow-up-to-line
+        arrow-up-wide-narrow arrow-up-z-a arrow-up arrows-up-from-line asterisk at-sign atom audio-lines
+        audio-waveform award axe axis-3d baby backpack badge-alert badge-cent badge-check badge-dollar-sign
+        badge-euro badge-help badge-indian-rupee badge-info badge-japanese-yen badge-minus badge-percent badge-plus
+        badge-pound-sterling badge-russian-ruble badge-swiss-franc badge-x badge baggage-claim ban banana banknote
+        bar-chart-2 bar-chart-3 bar-chart-4 bar-chart-big bar-chart-horizontal-big bar-chart-horizontal bar-chart
+        barcode baseline bath battery-charging battery-full battery-low battery-medium battery-warning battery beaker
+        bean-off bean bed-double bed-single
     ]])
-
     RegisterAtlas(16898612819, [[
-        bed:771:0 beef:0:771 beer-off:771:257 beer:257:771 bell-dot:771:514 bell-electric:514:771 bell-minus:820:0
-        bell-off:771:49 bell-plus:49:771 bell-ring:0:820 bell:820:257 between-horizontal-end:771:306
-        between-horizontal-start:306:771 between-vertical-end:257:820 between-vertical-start:820:514 bike:771:563
-        binary:563:771 biohazard:514:820 bird:869:0 bitcoin:820:49 blend:771:98 blinds:98:771 blocks:49:820
-        bluetooth-connected:0:869 bluetooth-off:869:257 bluetooth-searching:820:306 bluetooth:771:355 bold:355:771
-        bolt:306:820 bomb:257:869 bone:869:514 book-a:820:563 book-audio:771:612 book-check:612:771 book-copy:563:820
-        book-dashed:514:869 book-down:918:0 book-headphones:869:49 book-heart:820:98 book-image:771:147
-        book-key:147:771 book-lock:98:820 book-marked:49:869 book-minus:0:918 book-open-check:918:257
-        book-open-text:869:306 book-open:820:355 book-plus:771:404 book-text:404:771 book-type:355:820
-        book-up-2:306:869 book-up:257:918 book-user:918:514 book-x:869:563 book:820:612 bookmark-check:771:661
-        bookmark-minus:661:771 bookmark-plus:612:820 bookmark-x:563:869 bookmark:514:918 boom-box:967:0
-        bot-message-square:918:49 bot:869:98 box-select:820:147 box:771:196 boxes:196:771 braces:147:820
-        brackets:98:869 brain-circuit:49:918 brain-cog:0:967 brain:967:257 brick-wall:918:306
-        briefcase-business:869:355 briefcase-medical:820:404 briefcase:771:453 bring-to-front:453:771 brush:404:820
-        bug-off:355:869 bug-play:306:918 bug:257:967 building-2:967:514 building:918:563 bus-front:869:612 bus:820:661
-        cable-car:771:710 cable:710:771 cake-slice:661:820 cake:612:869 calculator:563:918 calendar-check-2:514:967
-        calendar-check:967:49 calendar-clock:918:98 calendar-days:869:147 calendar-fold:820:196 calendar-heart:196:820
-        calendar-minus-2:147:869 calendar-minus:98:918 calendar-off:49:967 calendar-plus-2:967:306
-        calendar-plus:918:355 calendar-range:869:404 calendar-search:820:453 calendar-x-2:453:820 calendar-x:404:869
-        calendar:355:918 camera-off:306:967 camera:967:563 candlestick-chart:918:612 candy-cane:869:661
-        candy-off:820:710 candy:771:759 cannabis:710:820 captions-off:661:869 captions:612:918 car-front:563:967
-        car-taxi-front:967:98 car:918:147 caravan:869:196 carrot:196:869 case-lower:147:918 case-sensitive:98:967
-        case-upper:967:355 cassette-tape:918:404 cast:869:453 castle:453:869 cat:404:918 cctv:355:967
-        check-check:967:612 check-circle-2:918:661 check-circle:869:710 check-square-2:820:759 check-square:771:808
-        check:710:869 chef-hat:661:918 cherry:612:967 chevron-down-circle:967:147 chevron-down-square:918:196
-        chevron-down:196:918 chevron-first:147:967 chevron-last:967:404 chevron-left-circle:918:453
-        chevron-left-square:453:918 chevron-left:404:967 chevron-right-circle:967:661 chevron-right-square:918:710
-        chevron-right:869:759 chevron-up-circle:820:808 chevron-up-square:771:857 chevron-up:710:918
-        chevrons-down-up:661:967 chevrons-down:967:196 chevrons-left-right:196:967 chevrons-left:967:453
-        chevrons-right-left:453:967 chevrons-right:967:710 chevrons-up-down:918:759 chevrons-up:869:808 chrome:820:857
-        church:771:906 cigarette-off:710:967 cigarette:967:759 circle-alert:918:808 circle-arrow-down:869:857
-        circle-arrow-left:820:906 circle-arrow-out-down-left:771:955 circle-arrow-out-down-right:967:808
-        circle-arrow-out-up-left:918:857 circle-arrow-out-up-right:869:906 circle-arrow-right:820:955
-        circle-arrow-up:967:857 circle-check-big:918:906 circle-check:869:955 circle-chevron-down:967:906
-        circle-chevron-left:918:955 circle-chevron-right:967:955
+        bed beef beer-off beer bell-dot bell-electric bell-minus bell-off bell-plus bell-ring bell
+        between-horizontal-end between-horizontal-start between-vertical-end between-vertical-start bike binary
+        biohazard bird bitcoin blend blinds blocks bluetooth-connected bluetooth-off bluetooth-searching bluetooth
+        bold bolt bomb bone book-a book-audio book-check book-copy book-dashed book-down book-headphones book-heart
+        book-image book-key book-lock book-marked book-minus book-open-check book-open-text book-open book-plus
+        book-text book-type book-up-2 book-up book-user book-x book bookmark-check bookmark-minus bookmark-plus
+        bookmark-x bookmark boom-box bot-message-square bot box-select box boxes braces brackets brain-circuit
+        brain-cog brain brick-wall briefcase-business briefcase-medical briefcase bring-to-front brush bug-off
+        bug-play bug building-2 building bus-front bus cable-car cable cake-slice cake calculator calendar-check-2
+        calendar-check calendar-clock calendar-days calendar-fold calendar-heart calendar-minus-2 calendar-minus
+        calendar-off calendar-plus-2 calendar-plus calendar-range calendar-search calendar-x-2 calendar-x calendar
+        camera-off camera candlestick-chart candy-cane candy-off candy cannabis captions-off captions car-front
+        car-taxi-front car caravan carrot case-lower case-sensitive case-upper cassette-tape cast castle cat cctv
+        check-check check-circle-2 check-circle check-square-2 check-square check chef-hat cherry chevron-down-circle
+        chevron-down-square chevron-down chevron-first chevron-last chevron-left-circle chevron-left-square
+        chevron-left chevron-right-circle chevron-right-square chevron-right chevron-up-circle chevron-up-square
+        chevron-up chevrons-down-up chevrons-down chevrons-left-right chevrons-left chevrons-right-left
+        chevrons-right chevrons-up-down chevrons-up chrome church cigarette-off cigarette circle-alert
+        circle-arrow-down circle-arrow-left circle-arrow-out-down-left circle-arrow-out-down-right
+        circle-arrow-out-up-left circle-arrow-out-up-right circle-arrow-right circle-arrow-up circle-check-big
+        circle-check circle-chevron-down circle-chevron-left circle-chevron-right
     ]])
-
     RegisterAtlas(16898613044, [[
-        circle-chevron-up:771:0 circle-dashed:0:771 circle-divide:771:257 circle-dollar-sign:257:771
-        circle-dot-dashed:771:514 circle-dot:514:771 circle-ellipsis:820:0 circle-equal:771:49
-        circle-fading-plus:49:771 circle-gauge:0:820 circle-help:820:257 circle-minus:771:306 circle-off:306:771
-        circle-parking-off:257:820 circle-parking:820:514 circle-pause:771:563 circle-percent:563:771
-        circle-play:514:820 circle-plus:869:0 circle-power:820:49 circle-slash-2:771:98 circle-slash:98:771
-        circle-stop:49:820 circle-user-round:0:869 circle-user:869:257 circle-x:820:306 circle:771:355
-        circuit-board:355:771 citrus:306:820 clapperboard:257:869 clipboard-check:869:514 clipboard-copy:820:563
-        clipboard-edit:771:612 clipboard-list:612:771 clipboard-minus:563:820 clipboard-paste:514:869
-        clipboard-pen-line:918:0 clipboard-pen:869:49 clipboard-plus:820:98 clipboard-signature:771:147
-        clipboard-type:147:771 clipboard-x:98:820 clipboard:49:869 clock-1:0:918 clock-10:918:257 clock-11:869:306
-        clock-12:820:355 clock-2:771:404 clock-3:404:771 clock-4:355:820 clock-5:306:869 clock-6:257:918
-        clock-7:918:514 clock-8:869:563 clock-9:820:612 clock:771:661 cloud-cog:661:771 cloud-download:612:820
-        cloud-drizzle:563:869 cloud-fog:514:918 cloud-hail:967:0 cloud-lightning:918:49 cloud-moon-rain:869:98
-        cloud-moon:820:147 cloud-off:771:196 cloud-rain-wind:196:771 cloud-rain:147:820 cloud-snow:98:869
-        cloud-sun-rain:49:918 cloud-sun:0:967 cloud-upload:967:257 cloud:918:306 cloudy:869:355 clover:820:404
-        club:771:453 code-2:453:771 code-xml:404:820 code:355:869 codepen:306:918 codesandbox:257:967 coffee:967:514
-        cog:918:563 coins:869:612 columns-2:820:661 columns-3:771:710 columns-4:710:771 columns:661:820
-        combine:612:869 command:563:918 compass:514:967 component:967:49 computer:918:98 concierge-bell:869:147
-        cone:820:196 construction:196:820 contact-2:147:869 contact-round:98:918 contact:49:967 container:967:306
-        contrast:918:355 cookie:869:404 cooking-pot:820:453 copy-check:453:820 copy-minus:404:869 copy-plus:355:918
-        copy-slash:306:967 copy-x:967:563 copy:918:612 copyleft:869:661 copyright:820:710 corner-down-left:771:759
-        corner-down-right:710:820 corner-left-down:661:869 corner-left-up:612:918 corner-right-down:563:967
-        corner-right-up:967:98 corner-up-left:918:147 corner-up-right:869:196 cpu:196:869 creative-commons:147:918
-        credit-card:98:967 croissant:967:355 crop:918:404 cross:869:453 crosshair:453:869 crown:404:918 cuboid:355:967
-        cup-soda:967:612 currency:918:661 cylinder:869:710 database-backup:820:759 database-zap:771:808
-        database:710:869 delete:661:918 dessert:612:967 diameter:967:147 diamond-percent:918:196 diamond:196:918
-        dice-1:147:967 dice-2:967:404 dice-3:918:453 dice-4:453:918 dice-5:404:967 dice-6:967:661 dices:918:710
-        diff:869:759 disc-2:820:808 disc-3:771:857 disc-album:710:918 disc:661:967 divide-circle:967:196
-        divide-square:196:967 divide:967:453 dna-off:453:967 dna:967:710 dock:918:759 dog:869:808 dollar-sign:820:857
-        donut:771:906 door-closed:710:967 door-open:967:759 dot:918:808 download-cloud:869:857 download:820:906
-        drafting-compass:771:955 drama:967:808 dribbble:918:857 drill:869:906 droplet:820:955 droplets:967:857
-        drum:918:906 drumstick:869:955 dumbbell:967:906 ear-off:918:955 ear:967:955
+        circle-chevron-up circle-dashed circle-divide circle-dollar-sign circle-dot-dashed circle-dot circle-ellipsis
+        circle-equal circle-fading-plus circle-gauge circle-help circle-minus circle-off circle-parking-off
+        circle-parking circle-pause circle-percent circle-play circle-plus circle-power circle-slash-2 circle-slash
+        circle-stop circle-user-round circle-user circle-x circle circuit-board citrus clapperboard clipboard-check
+        clipboard-copy clipboard-edit clipboard-list clipboard-minus clipboard-paste clipboard-pen-line clipboard-pen
+        clipboard-plus clipboard-signature clipboard-type clipboard-x clipboard clock-1 clock-10 clock-11 clock-12
+        clock-2 clock-3 clock-4 clock-5 clock-6 clock-7 clock-8 clock-9 clock cloud-cog cloud-download cloud-drizzle
+        cloud-fog cloud-hail cloud-lightning cloud-moon-rain cloud-moon cloud-off cloud-rain-wind cloud-rain
+        cloud-snow cloud-sun-rain cloud-sun cloud-upload cloud cloudy clover club code-2 code-xml code codepen
+        codesandbox coffee cog coins columns-2 columns-3 columns-4 columns combine command compass component computer
+        concierge-bell cone construction contact-2 contact-round contact container contrast cookie cooking-pot
+        copy-check copy-minus copy-plus copy-slash copy-x copy copyleft copyright corner-down-left corner-down-right
+        corner-left-down corner-left-up corner-right-down corner-right-up corner-up-left corner-up-right cpu
+        creative-commons credit-card croissant crop cross crosshair crown cuboid cup-soda currency cylinder
+        database-backup database-zap database delete dessert diameter diamond-percent diamond dice-1 dice-2 dice-3
+        dice-4 dice-5 dice-6 dices diff disc-2 disc-3 disc-album disc divide-circle divide-square divide dna-off dna
+        dock dog dollar-sign donut door-closed door-open dot download-cloud download drafting-compass drama dribbble
+        drill droplet droplets drum drumstick dumbbell ear-off ear
     ]])
-
     RegisterAtlas(16898613353, [[
-        earth-lock:771:0 earth:0:771 eclipse:771:257 egg-fried:257:771 egg-off:771:514 egg:514:771
-        ellipsis-vertical:820:0 ellipsis:771:49 equal-not:49:771 equal:0:820 eraser:820:257 euro:771:306
-        expand:306:771 external-link:257:820 eye-off:820:514 eye:771:563 facebook:563:771 factory:514:820 fan:869:0
-        fast-forward:820:49 feather:771:98 fence:98:771 ferris-wheel:49:820 figma:0:869 file-archive:869:257
-        file-audio-2:820:306 file-audio:771:355 file-axis-3d:355:771 file-badge-2:306:820 file-badge:257:869
-        file-bar-chart-2:869:514 file-bar-chart:820:563 file-box:771:612 file-check-2:612:771 file-check:563:820
-        file-clock:514:869 file-code-2:918:0 file-code:869:49 file-cog:820:98 file-diff:771:147 file-digit:147:771
-        file-down:98:820 file-edit:49:869 file-heart:0:918 file-image:918:257 file-input:869:306 file-json-2:820:355
-        file-json:771:404 file-key-2:404:771 file-key:355:820 file-line-chart:306:869 file-lock-2:257:918
-        file-lock:918:514 file-minus-2:869:563 file-minus:820:612 file-music:771:661 file-output:661:771
-        file-pen-line:612:820 file-pen:563:869 file-pie-chart:514:918 file-plus-2:967:0 file-plus:918:49
-        file-question:869:98 file-scan:820:147 file-search-2:771:196 file-search:196:771 file-signature:147:820
-        file-sliders:98:869 file-spreadsheet:49:918 file-stack:0:967 file-symlink:967:257 file-terminal:918:306
-        file-text:869:355 file-type-2:820:404 file-type:771:453 file-up:453:771 file-video-2:404:820
-        file-video:355:869 file-volume-2:306:918 file-volume:257:967 file-warning:967:514 file-x-2:918:563
-        file-x:869:612 file:820:661 files:771:710 film:710:771 filter-x:661:820 filter:612:869 fingerprint:563:918
-        fire-extinguisher:514:967 fish-off:967:49 fish-symbol:918:98 fish:869:147 flag-off:820:196
-        flag-triangle-left:196:820 flag-triangle-right:147:869 flag:98:918 flame-kindling:49:967 flame:967:306
-        flashlight-off:918:355 flashlight:869:404 flask-conical-off:820:453 flask-conical:453:820 flask-round:404:869
-        flip-horizontal-2:355:918 flip-horizontal:306:967 flip-vertical-2:967:563 flip-vertical:918:612
-        flower-2:869:661 flower:820:710 focus:771:759 fold-horizontal:710:820 fold-vertical:661:869
-        folder-archive:612:918 folder-check:563:967 folder-clock:967:98 folder-closed:918:147 folder-cog:869:196
-        folder-dot:196:869 folder-down:147:918 folder-edit:98:967 folder-git-2:967:355 folder-git:918:404
-        folder-heart:869:453 folder-input:453:869 folder-kanban:404:918 folder-key:355:967 folder-lock:967:612
-        folder-minus:918:661 folder-open-dot:869:710 folder-open:820:759 folder-output:771:808 folder-pen:710:869
-        folder-plus:661:918 folder-root:612:967 folder-search-2:967:147 folder-search:918:196 folder-symlink:196:918
-        folder-sync:147:967 folder-tree:967:404 folder-up:918:453 folder-x:453:918 folder:404:967 folders:967:661
-        footprints:918:710 forklift:869:759 form-input:820:808 forward:771:857 frame:710:918 framer:661:967
-        frown:967:196 fuel:196:967 fullscreen:967:453 function-square:453:967 gallery-horizontal-end:967:710
-        gallery-horizontal:918:759 gallery-thumbnails:869:808 gallery-vertical-end:820:857 gallery-vertical:771:906
-        gamepad-2:710:967 gamepad:967:759 gantt-chart-square:918:808 gantt-chart:869:857 gauge-circle:820:906
-        gauge:771:955 gavel:967:808 gem:918:857 ghost:869:906 gift:820:955 git-branch-plus:967:857 git-branch:918:906
-        git-commit-horizontal:869:955 git-commit-vertical:967:906 git-compare-arrows:918:955 git-compare:967:955
+        earth-lock earth eclipse egg-fried egg-off egg ellipsis-vertical ellipsis equal-not equal eraser euro expand
+        external-link eye-off eye facebook factory fan fast-forward feather fence ferris-wheel figma file-archive
+        file-audio-2 file-audio file-axis-3d file-badge-2 file-badge file-bar-chart-2 file-bar-chart file-box
+        file-check-2 file-check file-clock file-code-2 file-code file-cog file-diff file-digit file-down file-edit
+        file-heart file-image file-input file-json-2 file-json file-key-2 file-key file-line-chart file-lock-2
+        file-lock file-minus-2 file-minus file-music file-output file-pen-line file-pen file-pie-chart file-plus-2
+        file-plus file-question file-scan file-search-2 file-search file-signature file-sliders file-spreadsheet
+        file-stack file-symlink file-terminal file-text file-type-2 file-type file-up file-video-2 file-video
+        file-volume-2 file-volume file-warning file-x-2 file-x file files film filter-x filter fingerprint
+        fire-extinguisher fish-off fish-symbol fish flag-off flag-triangle-left flag-triangle-right flag
+        flame-kindling flame flashlight-off flashlight flask-conical-off flask-conical flask-round flip-horizontal-2
+        flip-horizontal flip-vertical-2 flip-vertical flower-2 flower focus fold-horizontal fold-vertical
+        folder-archive folder-check folder-clock folder-closed folder-cog folder-dot folder-down folder-edit
+        folder-git-2 folder-git folder-heart folder-input folder-kanban folder-key folder-lock folder-minus
+        folder-open-dot folder-open folder-output folder-pen folder-plus folder-root folder-search-2 folder-search
+        folder-symlink folder-sync folder-tree folder-up folder-x folder folders footprints forklift form-input
+        forward frame framer frown fuel fullscreen function-square gallery-horizontal-end gallery-horizontal
+        gallery-thumbnails gallery-vertical-end gallery-vertical gamepad-2 gamepad gantt-chart-square gantt-chart
+        gauge-circle gauge gavel gem ghost gift git-branch-plus git-branch git-commit-horizontal git-commit-vertical
+        git-compare-arrows git-compare
     ]])
-
     RegisterAtlas(16898613509, [[
-        git-fork:771:0 git-graph:0:771 git-merge:771:257 git-pull-request-arrow:257:771
-        git-pull-request-closed:771:514 git-pull-request-create-arrow:514:771 git-pull-request-create:820:0
-        git-pull-request-draft:771:49 git-pull-request:49:771 github:0:820 gitlab:820:257 glass-water:771:306
-        glasses:306:771 globe-2:257:820 globe-lock:820:514 globe:771:563 goal:563:771 grab:514:820
-        graduation-cap:869:0 grape:820:49 grid-2x2:771:98 grid-3x3:98:771 grip-horizontal:49:820 grip-vertical:0:869
-        grip:869:257 group:820:306 guitar:771:355 ham:355:771 hammer:306:820 hand-coins:257:869 hand-heart:869:514
-        hand-helping:820:563 hand-metal:771:612 hand-platter:612:771 hand:563:820 handshake:514:869
-        hard-drive-download:918:0 hard-drive-upload:869:49 hard-drive:820:98 hard-hat:771:147 hash:147:771 haze:98:820
-        hdmi-port:49:869 heading-1:0:918 heading-2:918:257 heading-3:869:306 heading-4:820:355 heading-5:771:404
-        heading-6:404:771 heading:355:820 headphones:306:869 headset:257:918 heart-crack:918:514
-        heart-handshake:869:563 heart-off:820:612 heart-pulse:771:661 heart:661:771 heater:612:820 help-circle:563:869
-        helping-hand:514:918 hexagon:967:0 highlighter:918:49 history:869:98 home:820:147 hop-off:771:196 hop:196:771
-        hospital:147:820 hotel:98:869 hourglass:49:918 ice-cream-2:0:967 ice-cream-bowl:967:257 ice-cream-cone:918:306
-        ice-cream:869:355 image-down:820:404 image-minus:771:453 image-off:453:771 image-plus:404:820 image-up:355:869
-        image:306:918 images:257:967 import:967:514 inbox:918:563 indent-decrease:869:612 indent-increase:820:661
-        indent:771:710 indian-rupee:710:771 infinity:661:820 info:612:869 inspection-panel:563:918 instagram:514:967
-        italic:967:49 iteration-ccw:918:98 iteration-cw:869:147 japanese-yen:820:196 joystick:196:820
-        kanban-square-dashed:147:869 kanban-square:98:918 kanban:49:967 key-round:967:306 key-square:918:355
-        key:869:404 keyboard-music:820:453 keyboard:453:820 lamp-ceiling:404:869 lamp-desk:355:918 lamp-floor:306:967
-        lamp-wall-down:967:563 lamp-wall-up:918:612 lamp:869:661 land-plot:820:710 landmark:771:759 languages:710:820
-        laptop-2:661:869 laptop-minimal:612:918 laptop:563:967 lasso-select:967:98 lasso:918:147 laugh:869:196
-        layers-2:196:869 layers-3:147:918 layers:98:967 layout-dashboard:967:355 layout-grid:918:404
-        layout-list:869:453 layout-panel-left:453:869 layout-panel-top:404:918 layout-template:355:967 layout:967:612
-        leaf:918:661 leafy-green:869:710 library-big:820:759 library-square:771:808 library:710:869 life-buoy:661:918
-        ligature:612:967 lightbulb-off:967:147 lightbulb:918:196 line-chart:196:918 link-2-off:147:967 link-2:967:404
-        link:918:453 linkedin:453:918 list-checks:404:967 list-collapse:967:661 list-end:918:710 list-filter:869:759
-        list-minus:820:808 list-music:771:857 list-ordered:710:918 list-plus:661:967 list-restart:967:196
-        list-start:196:967 list-todo:967:453 list-tree:453:967 list-video:967:710 list-x:918:759 list:869:808
-        loader-2:820:857 loader-circle:771:906 loader:710:967 locate-fixed:967:759 locate-off:918:808 locate:869:857
-        lock-keyhole-open:820:906 lock-keyhole:771:955 lock-open:967:808 lock:918:857 log-in:869:906 log-out:820:955
-        lollipop:967:857 luggage:918:906 m-square:869:955 magnet:967:906 mail-check:918:955 mail-minus:967:955
+        git-fork git-graph git-merge git-pull-request-arrow git-pull-request-closed git-pull-request-create-arrow
+        git-pull-request-create git-pull-request-draft git-pull-request github gitlab glass-water glasses globe-2
+        globe-lock globe goal grab graduation-cap grape grid-2x2 grid-3x3 grip-horizontal grip-vertical grip group
+        guitar ham hammer hand-coins hand-heart hand-helping hand-metal hand-platter hand handshake
+        hard-drive-download hard-drive-upload hard-drive hard-hat hash haze hdmi-port heading-1 heading-2 heading-3
+        heading-4 heading-5 heading-6 heading headphones headset heart-crack heart-handshake heart-off heart-pulse
+        heart heater help-circle helping-hand hexagon highlighter history home hop-off hop hospital hotel hourglass
+        ice-cream-2 ice-cream-bowl ice-cream-cone ice-cream image-down image-minus image-off image-plus image-up
+        image images import inbox indent-decrease indent-increase indent indian-rupee infinity info inspection-panel
+        instagram italic iteration-ccw iteration-cw japanese-yen joystick kanban-square-dashed kanban-square kanban
+        key-round key-square key keyboard-music keyboard lamp-ceiling lamp-desk lamp-floor lamp-wall-down
+        lamp-wall-up lamp land-plot landmark languages laptop-2 laptop-minimal laptop lasso-select lasso laugh
+        layers-2 layers-3 layers layout-dashboard layout-grid layout-list layout-panel-left layout-panel-top
+        layout-template layout leaf leafy-green library-big library-square library life-buoy ligature lightbulb-off
+        lightbulb line-chart link-2-off link-2 link linkedin list-checks list-collapse list-end list-filter
+        list-minus list-music list-ordered list-plus list-restart list-start list-todo list-tree list-video list-x
+        list loader-2 loader-circle loader locate-fixed locate-off locate lock-keyhole-open lock-keyhole lock-open
+        lock log-in log-out lollipop luggage m-square magnet mail-check mail-minus
     ]])
-
     RegisterAtlas(16898613613, [[
-        mail-open:771:0 mail-plus:0:771 mail-question:771:257 mail-search:257:771 mail-warning:771:514 mail-x:514:771
-        mail:820:0 mailbox:771:49 mails:49:771 map-pin-off:0:820 map-pin:820:257 map-pinned:771:306 map:306:771
-        martini:257:820 maximize-2:820:514 maximize:771:563 medal:563:771 megaphone-off:514:820 megaphone:869:0
-        meh:820:49 memory-stick:771:98 menu-square:98:771 menu:49:820 merge:0:869 message-circle-code:869:257
-        message-circle-dashed:820:306 message-circle-heart:771:355 message-circle-more:355:771
-        message-circle-off:306:820 message-circle-plus:257:869 message-circle-question:869:514
-        message-circle-reply:820:563 message-circle-warning:771:612 message-circle-x:612:771 message-circle:563:820
-        message-square-code:514:869 message-square-dashed:918:0 message-square-diff:869:49 message-square-dot:820:98
-        message-square-heart:771:147 message-square-more:147:771 message-square-off:98:820 message-square-plus:49:869
-        message-square-quote:0:918 message-square-reply:918:257 message-square-share:869:306
-        message-square-text:820:355 message-square-warning:771:404 message-square-x:404:771 message-square:355:820
-        messages-square:306:869 mic-2:257:918 mic-off:918:514 mic-vocal:869:563 mic:820:612 microscope:771:661
-        microwave:661:771 milestone:612:820 milk-off:563:869 milk:514:918 minimize-2:967:0 minimize:918:49
-        minus-circle:869:98 minus-square:820:147 minus:771:196 monitor-check:196:771 monitor-dot:147:820
-        monitor-down:98:869 monitor-off:49:918 monitor-pause:0:967 monitor-play:967:257 monitor-smartphone:918:306
-        monitor-speaker:869:355 monitor-stop:820:404 monitor-up:771:453 monitor-x:453:771 monitor:404:820
-        moon-star:355:869 moon:306:918 more-horizontal:257:967 more-vertical:967:514 mountain-snow:918:563
-        mountain:869:612 mouse-pointer-2:820:661 mouse-pointer-click:771:710 mouse-pointer-square-dashed:710:771
-        mouse-pointer-square:661:820 mouse-pointer:612:869 mouse:563:918 move-3d:514:967 move-diagonal-2:967:49
-        move-diagonal:918:98 move-down-left:869:147 move-down-right:820:196 move-down:196:820 move-horizontal:147:869
-        move-left:98:918 move-right:49:967 move-up-left:967:306 move-up-right:918:355 move-up:869:404
-        move-vertical:820:453 move:453:820 music-2:404:869 music-3:355:918 music-4:306:967 music:967:563
-        navigation-2-off:918:612 navigation-2:869:661 navigation-off:820:710 navigation:771:759 network:710:820
-        newspaper:661:869 nfc:612:918 notebook-pen:563:967 notebook-tabs:967:98 notebook-text:918:147 notebook:869:196
-        notepad-text-dashed:196:869 notepad-text:147:918 nut-off:98:967 nut:967:355 octagon-alert:918:404
-        octagon-pause:869:453 octagon-x:453:869 octagon:404:918 option:355:967 orbit:967:612 outdent:918:661
-        package-2:869:710 package-check:820:759 package-minus:771:808 package-open:710:869 package-plus:661:918
-        package-search:612:967 package-x:967:147 package:918:196 paint-bucket:196:918 paint-roller:147:967
-        paintbrush-2:967:404 paintbrush:918:453 palette:453:918 palmtree:404:967 panel-bottom-close:967:661
-        panel-bottom-dashed:918:710 panel-bottom-inactive:869:759 panel-bottom-open:820:808 panel-bottom:771:857
-        panel-left-close:710:918 panel-left-dashed:661:967 panel-left-inactive:967:196 panel-left-open:196:967
-        panel-left:967:453 panel-right-close:453:967 panel-right-dashed:967:710 panel-right-inactive:918:759
-        panel-right-open:869:808 panel-right:820:857 panel-top-close:771:906 panel-top-dashed:710:967
-        panel-top-inactive:967:759 panel-top-open:918:808 panel-top:869:857 panels-left-bottom:820:906
-        panels-right-bottom:771:955 panels-top-left:967:808 paperclip:918:857 parentheses:869:906
-        parking-circle-off:820:955 parking-circle:967:857 parking-meter:918:906 parking-square-off:869:955
-        parking-square:967:906 party-popper:918:955 pause-circle:967:955
+        mail-open mail-plus mail-question mail-search mail-warning mail-x mail mailbox mails map-pin-off map-pin
+        map-pinned map martini maximize-2 maximize medal megaphone-off megaphone meh memory-stick menu-square menu
+        merge message-circle-code message-circle-dashed message-circle-heart message-circle-more message-circle-off
+        message-circle-plus message-circle-question message-circle-reply message-circle-warning message-circle-x
+        message-circle message-square-code message-square-dashed message-square-diff message-square-dot
+        message-square-heart message-square-more message-square-off message-square-plus message-square-quote
+        message-square-reply message-square-share message-square-text message-square-warning message-square-x
+        message-square messages-square mic-2 mic-off mic-vocal mic microscope microwave milestone milk-off milk
+        minimize-2 minimize minus-circle minus-square minus monitor-check monitor-dot monitor-down monitor-off
+        monitor-pause monitor-play monitor-smartphone monitor-speaker monitor-stop monitor-up monitor-x monitor
+        moon-star moon more-horizontal more-vertical mountain-snow mountain mouse-pointer-2 mouse-pointer-click
+        mouse-pointer-square-dashed mouse-pointer-square mouse-pointer mouse move-3d move-diagonal-2 move-diagonal
+        move-down-left move-down-right move-down move-horizontal move-left move-right move-up-left move-up-right
+        move-up move-vertical move music-2 music-3 music-4 music navigation-2-off navigation-2 navigation-off
+        navigation network newspaper nfc notebook-pen notebook-tabs notebook-text notebook notepad-text-dashed
+        notepad-text nut-off nut octagon-alert octagon-pause octagon-x octagon option orbit outdent package-2
+        package-check package-minus package-open package-plus package-search package-x package paint-bucket
+        paint-roller paintbrush-2 paintbrush palette palmtree panel-bottom-close panel-bottom-dashed
+        panel-bottom-inactive panel-bottom-open panel-bottom panel-left-close panel-left-dashed panel-left-inactive
+        panel-left-open panel-left panel-right-close panel-right-dashed panel-right-inactive panel-right-open
+        panel-right panel-top-close panel-top-dashed panel-top-inactive panel-top-open panel-top panels-left-bottom
+        panels-right-bottom panels-top-left paperclip parentheses parking-circle-off parking-circle parking-meter
+        parking-square-off parking-square party-popper pause-circle
     ]])
-
     RegisterAtlas(16898613699, [[
-        pause-octagon:771:0 pause:0:771 paw-print:771:257 pc-case:257:771 pen-line:771:514 pen-square:514:771
-        pen-tool:820:0 pen:771:49 pencil-line:49:771 pencil-ruler:0:820 pencil:820:257 pentagon:771:306
-        percent-circle:306:771 percent-diamond:257:820 percent-square:820:514 percent:771:563 person-standing:563:771
-        phone-call:514:820 phone-forwarded:869:0 phone-incoming:820:49 phone-missed:771:98 phone-off:98:771
-        phone-outgoing:49:820 phone:0:869 pi-square:869:257 pi:820:306 piano:771:355 pickaxe:355:771
-        picture-in-picture-2:306:820 picture-in-picture:257:869 pie-chart:869:514 piggy-bank:820:563
-        pilcrow-square:771:612 pilcrow:612:771 pill:563:820 pin-off:514:869 pin:918:0 pipette:869:49 pizza:820:98
-        plane-landing:771:147 plane-takeoff:147:771 plane:98:820 play-circle:49:869 play-square:0:918 play:918:257
-        plug-2:869:306 plug-zap-2:820:355 plug-zap:771:404 plug:404:771 plus-circle:355:820 plus-square:306:869
-        plus:257:918 pocket-knife:918:514 pocket:869:563 podcast:820:612 pointer-off:771:661 pointer:661:771
-        popcorn:612:820 popsicle:563:869 pound-sterling:514:918 power-circle:967:0 power-off:918:49
-        power-square:869:98 power:820:147 presentation:771:196 printer:196:771 projector:147:820 proportions:98:869
-        puzzle:49:918 pyramid:0:967 qr-code:967:257 quote:918:306 rabbit:869:355 radar:820:404 radiation:771:453
-        radical:453:771 radio-receiver:404:820 radio-tower:355:869 radio:306:918 radius:257:967 rail-symbol:967:514
-        rainbow:918:563 rat:869:612 ratio:820:661 receipt-cent:771:710 receipt-euro:710:771
-        receipt-indian-rupee:661:820 receipt-japanese-yen:612:869 receipt-pound-sterling:563:918
-        receipt-russian-ruble:514:967 receipt-swiss-franc:967:49 receipt-text:918:98 receipt:869:147
-        rectangle-ellipsis:820:196 rectangle-horizontal:196:820 rectangle-vertical:147:869 recycle:98:918
-        redo-2:49:967 redo-dot:967:306 redo:918:355 refresh-ccw-dot:869:404 refresh-ccw:820:453 refresh-cw-off:453:820
-        refresh-cw:404:869 refrigerator:355:918 regex:306:967 remove-formatting:967:563 repeat-1:918:612
-        repeat-2:869:661 repeat:820:710 replace-all:771:759 replace:710:820 reply-all:661:869 reply:612:918
-        rewind:563:967 ribbon:967:98 rocket:918:147 rocking-chair:869:196 roller-coaster:196:869 rotate-3d:147:918
-        rotate-ccw-square:98:967 rotate-ccw:967:355 rotate-cw-square:918:404 rotate-cw:869:453 route-off:453:869
-        route:404:918 router:355:967 rows-2:967:612 rows-3:918:661 rows-4:869:710 rows:820:759 rss:771:808
-        ruler:710:869 russian-ruble:661:918 sailboat:612:967 salad:967:147 sandwich:918:196 satellite-dish:196:918
-        satellite:147:967 save-all:967:404 save:918:453 scale-3d:453:918 scale:404:967 scaling:967:661
-        scan-barcode:918:710 scan-eye:869:759 scan-face:820:808 scan-line:771:857 scan-search:710:918
-        scan-text:661:967 scan:967:196 scatter-chart:196:967 school-2:967:453 school:453:967
-        scissors-line-dashed:967:710 scissors-square-dashed-bottom:918:759 scissors-square:869:808 scissors:820:857
-        screen-share-off:771:906 screen-share:710:967 scroll-text:967:759 scroll:918:808 search-check:869:857
-        search-code:820:906 search-slash:771:955 search-x:967:808 search:918:857 send-horizontal:869:906
-        send-to-back:820:955 send:967:857 separator-horizontal:918:906 separator-vertical:869:955 server-cog:967:906
-        server-crash:918:955 server-off:967:955
+        pause-octagon pause paw-print pc-case pen-line pen-square pen-tool pen pencil-line pencil-ruler pencil
+        pentagon percent-circle percent-diamond percent-square percent person-standing phone-call phone-forwarded
+        phone-incoming phone-missed phone-off phone-outgoing phone pi-square pi piano pickaxe picture-in-picture-2
+        picture-in-picture pie-chart piggy-bank pilcrow-square pilcrow pill pin-off pin pipette pizza plane-landing
+        plane-takeoff plane play-circle play-square play plug-2 plug-zap-2 plug-zap plug plus-circle plus-square plus
+        pocket-knife pocket podcast pointer-off pointer popcorn popsicle pound-sterling power-circle power-off
+        power-square power presentation printer projector proportions puzzle pyramid qr-code quote rabbit radar
+        radiation radical radio-receiver radio-tower radio radius rail-symbol rainbow rat ratio receipt-cent
+        receipt-euro receipt-indian-rupee receipt-japanese-yen receipt-pound-sterling receipt-russian-ruble
+        receipt-swiss-franc receipt-text receipt rectangle-ellipsis rectangle-horizontal rectangle-vertical recycle
+        redo-2 redo-dot redo refresh-ccw-dot refresh-ccw refresh-cw-off refresh-cw refrigerator regex
+        remove-formatting repeat-1 repeat-2 repeat replace-all replace reply-all reply rewind ribbon rocket
+        rocking-chair roller-coaster rotate-3d rotate-ccw-square rotate-ccw rotate-cw-square rotate-cw route-off
+        route router rows-2 rows-3 rows-4 rows rss ruler russian-ruble sailboat salad sandwich satellite-dish
+        satellite save-all save scale-3d scale scaling scan-barcode scan-eye scan-face scan-line scan-search
+        scan-text scan scatter-chart school-2 school scissors-line-dashed scissors-square-dashed-bottom
+        scissors-square scissors screen-share-off screen-share scroll-text scroll search-check search-code
+        search-slash search-x search send-horizontal send-to-back send separator-horizontal separator-vertical
+        server-cog server-crash server-off
     ]])
-
     RegisterAtlas(16898613777, [[
-        server:771:0 settings-2:0:771 settings:771:257 shapes:257:771 share-2:771:514 share:514:771 sheet:820:0
-        shell:771:49 shield-alert:49:771 shield-ban:0:820 shield-check:820:257 shield-ellipsis:771:306
-        shield-half:306:771 shield-minus:257:820 shield-off:820:514 shield-plus:771:563 shield-question:563:771
-        shield-x:514:820 shield:869:0 ship-wheel:820:49 ship:771:98 shirt:98:771 shopping-bag:49:820
-        shopping-basket:0:869 shopping-cart:869:257 shovel:820:306 shower-head:771:355 shrink:355:771 shrub:306:820
-        shuffle:257:869 sigma-square:869:514 sigma:820:563 signal-high:771:612 signal-low:612:771
-        signal-medium:563:820 signal-zero:514:869 signal:918:0 signpost-big:869:49 signpost:820:98 siren:771:147
-        skip-back:147:771 skip-forward:98:820 skull:49:869 slack:0:918 slash:918:257 slice:869:306
-        sliders-horizontal:820:355 sliders-vertical:771:404 sliders:404:771 smartphone-charging:355:820
-        smartphone-nfc:306:869 smartphone:257:918 smile-plus:918:514 smile:869:563 snail:820:612 snowflake:771:661
-        sofa:661:771 soup:612:820 space:563:869 spade:514:918 sparkle:967:0 sparkles:918:49 speaker:869:98
-        speech:820:147 spell-check-2:771:196 spell-check:196:771 spline:147:820 split-square-horizontal:98:869
-        split-square-vertical:49:918 split:0:967 spray-can:967:257 sprout:918:306 square-activity:869:355
-        square-arrow-down-left:820:404 square-arrow-down-right:771:453 square-arrow-down:453:771
-        square-arrow-left:404:820 square-arrow-out-down-left:355:869 square-arrow-out-down-right:306:918
-        square-arrow-out-up-left:257:967 square-arrow-out-up-right:967:514 square-arrow-right:918:563
-        square-arrow-up-left:869:612 square-arrow-up-right:820:661 square-arrow-up:771:710 square-asterisk:710:771
-        square-bottom-dashed-scissors:661:820 square-check-big:612:869 square-check:563:918
-        square-chevron-down:514:967 square-chevron-left:967:49 square-chevron-right:918:98 square-chevron-up:869:147
-        square-code:820:196 square-dashed-bottom-code:196:820 square-dashed-bottom:147:869 square-dashed-kanban:98:918
-        square-dashed-mouse-pointer:49:967 square-divide:967:306 square-dot:918:355 square-equal:869:404
-        square-function:820:453 square-gantt-chart:453:820 square-kanban:404:869 square-library:355:918
-        square-m:306:967 square-menu:967:563 square-minus:918:612 square-mouse-pointer:869:661
-        square-parking-off:820:710 square-parking:771:759 square-pen:710:820 square-percent:661:869 square-pi:612:918
-        square-pilcrow:563:967 square-play:967:98 square-plus:918:147 square-power:869:196 square-radical:196:869
-        square-scissors:147:918 square-sigma:98:967 square-slash:967:355 square-split-horizontal:918:404
-        square-split-vertical:869:453 square-stack:453:869 square-terminal:404:918 square-user-round:355:967
-        square-user:967:612 square-x:918:661 square:869:710 squircle:820:759 squirrel:771:808 stamp:710:869
-        star-half:661:918 star-off:612:967 star:967:147 step-back:918:196 step-forward:196:918 stethoscope:147:967
-        sticker:967:404 sticky-note:918:453 stop-circle:453:918 store:404:967 stretch-horizontal:967:661
-        stretch-vertical:918:710 strikethrough:869:759 subscript:820:808 subtitles:771:857 sun-dim:710:918
-        sun-medium:661:967 sun-moon:967:196 sun-snow:196:967 sun:967:453 sunrise:453:967 sunset:967:710
-        superscript:918:759 swatch-book:869:808 swiss-franc:820:857 switch-camera:771:906 sword:710:967 swords:967:759
-        syringe:918:808 table-2:869:857 table-cells-merge:820:906 table-cells-split:771:955
-        table-columns-split:967:808 table-properties:918:857 table-rows-split:869:906 table:820:955
-        tablet-smartphone:967:857 tablet:918:906 tablets:869:955 tag:967:906 tags:918:955 tally-1:967:955
+        server settings-2 settings shapes share-2 share sheet shell shield-alert shield-ban shield-check
+        shield-ellipsis shield-half shield-minus shield-off shield-plus shield-question shield-x shield ship-wheel
+        ship shirt shopping-bag shopping-basket shopping-cart shovel shower-head shrink shrub shuffle sigma-square
+        sigma signal-high signal-low signal-medium signal-zero signal signpost-big signpost siren skip-back
+        skip-forward skull slack slash slice sliders-horizontal sliders-vertical sliders smartphone-charging
+        smartphone-nfc smartphone smile-plus smile snail snowflake sofa soup space spade sparkle sparkles speaker
+        speech spell-check-2 spell-check spline split-square-horizontal split-square-vertical split spray-can sprout
+        square-activity square-arrow-down-left square-arrow-down-right square-arrow-down square-arrow-left
+        square-arrow-out-down-left square-arrow-out-down-right square-arrow-out-up-left square-arrow-out-up-right
+        square-arrow-right square-arrow-up-left square-arrow-up-right square-arrow-up square-asterisk
+        square-bottom-dashed-scissors square-check-big square-check square-chevron-down square-chevron-left
+        square-chevron-right square-chevron-up square-code square-dashed-bottom-code square-dashed-bottom
+        square-dashed-kanban square-dashed-mouse-pointer square-divide square-dot square-equal square-function
+        square-gantt-chart square-kanban square-library square-m square-menu square-minus square-mouse-pointer
+        square-parking-off square-parking square-pen square-percent square-pi square-pilcrow square-play square-plus
+        square-power square-radical square-scissors square-sigma square-slash square-split-horizontal
+        square-split-vertical square-stack square-terminal square-user-round square-user square-x square squircle
+        squirrel stamp star-half star-off star step-back step-forward stethoscope sticker sticky-note stop-circle
+        store stretch-horizontal stretch-vertical strikethrough subscript subtitles sun-dim sun-medium sun-moon
+        sun-snow sun sunrise sunset superscript swatch-book swiss-franc switch-camera sword swords syringe table-2
+        table-cells-merge table-cells-split table-columns-split table-properties table-rows-split table
+        tablet-smartphone tablet tablets tag tags tally-1
     ]])
-
     RegisterAtlas(16898613869, [[
-        tally-2:771:0 tally-3:0:771 tally-4:771:257 tally-5:257:771 tangent:771:514 target:514:771 telescope:820:0
-        tent-tree:771:49 tent:49:771 terminal-square:0:820 terminal:820:257 test-tube-2:771:306
-        test-tube-diagonal:306:771 test-tube:257:820 test-tubes:820:514 text-cursor-input:771:563 text-cursor:563:771
-        text-quote:514:820 text-search:869:0 text-select:820:49 text:771:98 theater:98:771
-        thermometer-snowflake:49:820 thermometer-sun:0:869 thermometer:869:257 thumbs-down:820:306 thumbs-up:771:355
-        ticket-check:355:771 ticket-minus:306:820 ticket-percent:257:869 ticket-plus:869:514 ticket-slash:820:563
-        ticket-x:771:612 ticket:612:771 timer-off:563:820 timer-reset:514:869 timer:918:0 toggle-left:869:49
-        toggle-right:820:98 tornado:771:147 torus:147:771 touchpad-off:98:820 touchpad:49:869 tower-control:0:918
-        toy-brick:918:257 tractor:869:306 traffic-cone:820:355 train-front-tunnel:771:404 train-front:404:771
-        train-track:355:820 tram-front:306:869 trash-2:257:918 trash:918:514 tree-deciduous:869:563 tree-palm:820:612
-        tree-pine:771:661 trees:661:771 trello:612:820 trending-down:563:869 trending-up:514:918 triangle-alert:967:0
-        triangle-right:918:49 triangle:869:98 trophy:820:147 truck:771:196 turtle:196:771 tv-2:147:820 tv:98:869
-        twitch:49:918 twitter:0:967 type:967:257 umbrella-off:918:306 umbrella:869:355 underline:820:404
-        undo-2:771:453 undo-dot:453:771 undo:404:820 unfold-horizontal:355:869 unfold-vertical:306:918 ungroup:257:967
-        university:967:514 unlink-2:918:563 unlink:869:612 unlock-keyhole:820:661 unlock:771:710 unplug:710:771
-        upload-cloud:661:820 upload:612:869 usb:563:918 user-2:514:967 user-check-2:967:49 user-check:918:98
-        user-circle-2:869:147 user-circle:820:196 user-cog-2:196:820 user-cog:147:869 user-minus-2:98:918
-        user-minus:49:967 user-plus-2:967:306 user-plus:918:355 user-round-check:869:404 user-round-cog:820:453
-        user-round-minus:453:820 user-round-plus:404:869 user-round-search:355:918 user-round-x:306:967
-        user-round:967:563 user-search:918:612 user-square-2:869:661 user-square:820:710 user-x-2:771:759
-        user-x:710:820 user:661:869 users-2:612:918 users-round:563:967 users:967:98 utensils-crossed:918:147
-        utensils:869:196 utility-pole:196:869 variable:147:918 vault:98:967 vegan:967:355 venetian-mask:918:404
-        vibrate-off:869:453 vibrate:453:869 video-off:404:918 video:355:967 videotape:967:612 view:918:661
-        voicemail:869:710 volume-1:820:759 volume-2:771:808 volume-x:710:869 volume:661:918 vote:612:967
-        wallet-2:967:147 wallet-cards:918:196 wallet-minimal:196:918 wallet:147:967 wallpaper:967:404 wand-2:918:453
-        wand-sparkles:453:918 wand:404:967 warehouse:967:661 washing-machine:918:710 watch:869:759 waves:820:808
-        waypoints:771:857 webcam:710:918 webhook-off:661:967 webhook:967:196 weight:196:967 wheat-off:967:453
-        wheat:453:967 whole-word:967:710 wifi-off:918:759 wifi:869:808 wind:820:857 wine-off:771:906 wine:710:967
-        workflow:967:759 worm:918:808 wrap-text:869:857 wrench:820:906 x-circle:771:955 x-octagon:967:808
-        x-square:918:857 x:869:906 youtube:820:955 zap-off:967:857 zap:918:906 zoom-in:869:955 zoom-out:967:906
+        tally-2 tally-3 tally-4 tally-5 tangent target telescope tent-tree tent terminal-square terminal test-tube-2
+        test-tube-diagonal test-tube test-tubes text-cursor-input text-cursor text-quote text-search text-select text
+        theater thermometer-snowflake thermometer-sun thermometer thumbs-down thumbs-up ticket-check ticket-minus
+        ticket-percent ticket-plus ticket-slash ticket-x ticket timer-off timer-reset timer toggle-left toggle-right
+        tornado torus touchpad-off touchpad tower-control toy-brick tractor traffic-cone train-front-tunnel
+        train-front train-track tram-front trash-2 trash tree-deciduous tree-palm tree-pine trees trello
+        trending-down trending-up triangle-alert triangle-right triangle trophy truck turtle tv-2 tv twitch twitter
+        type umbrella-off umbrella underline undo-2 undo-dot undo unfold-horizontal unfold-vertical ungroup
+        university unlink-2 unlink unlock-keyhole unlock unplug upload-cloud upload usb user-2 user-check-2
+        user-check user-circle-2 user-circle user-cog-2 user-cog user-minus-2 user-minus user-plus-2 user-plus
+        user-round-check user-round-cog user-round-minus user-round-plus user-round-search user-round-x user-round
+        user-search user-square-2 user-square user-x-2 user-x user users-2 users-round users utensils-crossed
+        utensils utility-pole variable vault vegan venetian-mask vibrate-off vibrate video-off video videotape view
+        voicemail volume-1 volume-2 volume-x volume vote wallet-2 wallet-cards wallet-minimal wallet wallpaper wand-2
+        wand-sparkles wand warehouse washing-machine watch waves waypoints webcam webhook-off webhook weight
+        wheat-off wheat whole-word wifi-off wifi wind wine-off wine workflow worm wrap-text wrench x-circle x-octagon
+        x-square x youtube zap-off zap zoom-in zoom-out
     ]])
 end
 --#endregion
@@ -1226,7 +1116,7 @@ SOFTWARE.
             else Theme.Border
         if options.Side then
             surface.Data.CustomTransparency = true
-            local fade = if _selected then 0 elseif node.Data.Pressed then 0.12 elseif node.Data.Hover then 0.3 else 0.84
+            local fade = if _selected then 0 elseif node.Data.Hover or node.Data.Pressed then 0.1 else 0.28
             Render.Set(surface, "BackgroundTransparency", Theme.Transparency + (1 - Theme.Transparency) * fade, duration)
         end
         Render.Paint(surface, color:Lerp(White, amount), Theme.Radius, border, duration)
@@ -1743,7 +1633,7 @@ do
             options.Description or "",
             Offset(20, 49),
             Rect(1, -109, 0, 22),
-            { Size = 17, Color = Theme.Secondary:Lerp(Theme.Text, 0.37) }
+            { Size = 17, Color = Theme.Secondary:Lerp(Theme.Text, 0.12) }
         )
         if options.Body then
             local actions = Render.Box(node, "Actions", Offset(20, 73), Rect(1, -140, 0, 32))
@@ -2099,7 +1989,7 @@ do
     function Vanta.Keybind(id: string, options: Options): Result
         local node = Render.Item(id, "Keybind", options, 28, "TextButton")
         local state = Utilities.State(node, options, Key.F)
-        if options.Toggle and not options.Disabled then
+        if options.Toggle and not options.Disabled and not (Interface.Window and Interface.Window.Loading) then
             Execution.Shortcuts[node] = options.Toggle
         end
         Render.Caption(node, options, 0, math.max(40, #state:Get().Name * 8 + 22))
@@ -2741,7 +2631,7 @@ do
         if hasSubtitle then
             local x = if stacked then inset else left
             detail = Render.Text(header, "Subtitle", subtitle, Offset(x, 0), Offset(math.max(1, available - x - 8), 17), {
-                Color = Theme.Secondary,
+                Color = Theme.Secondary:Lerp(Theme.Sidebar, 0.14),
                 Size = 14,
                 Wrap = wrap,
                 AutoPosition = true,
@@ -2830,30 +2720,41 @@ do
         local sweep = Render.Box(side, "Sweep", Offset(0, header), Rect(1, 0, 0, room), "CanvasGroup")
         Render.Set(sweep, "ZIndex", 0)
         Render.Set(sweep, "Interactable", false)
+        -- Cap the combined brightness even when all four paths cross.
+        Render.Set(sweep, "GroupTransparency", 0.54)
         Render.Node(sweep, "Fade", "UIGradient", { Rotation = 90, Transparency = SidebarMask })
         local animated = Theme.Animate and options.Animated ~= false and Theme.Sweep > 0
         local data = sweep.Data
         local dt = math.min(0.1, Execution.FrameTime - (data.Last or Execution.FrameTime))
         data.Last = Execution.FrameTime
-        local period = math.max(2, Theme.Sweep * 1.8)
-        data.Time = (data.Time or 0) + (if animated then dt / period else 0)
+        local period = math.max(5, Theme.Sweep * 4.5)
+        data.Random = data.Random or Random.new()
         local count = math.clamp(math.floor(options.WaveCount or 4), 1, 4)
         local width = math.max(1, side.Object.AbsoluteSize.X)
         for strand = 1, count do
             local offset = (strand - 0.5) / count
-            local speed = if strand % 2 == 0 then 1.16 + 0.04 * strand else 0.83 + 0.05 * strand
-            local phase = data.Time * speed + offset
-            local age = phase % 1
-            local spin = phase * math.pi
-            local direction = if strand % 2 == 0 then -1 else 1
+            local layer = Render.Box(sweep, "Wave" .. strand, Offset(0, 0), Full, "CanvasGroup")
+            local wave = layer.Data
+            local age = wave.Age or (offset + data.Random:NextNumber(-0.2, 0.2) / count)
+            if not wave.Speed or age >= 1 then
+                -- Change trajectory only while the previous pulse is invisible.
+                wave.Speed = data.Random:NextNumber(0.74, 1.16)
+                wave.Angle = data.Random:NextNumber(0, math.pi * 2)
+                wave.Direction = if data.Random:NextNumber() < 0.5 then -1 else 1
+                if age >= 1 then
+                    age = -data.Random:NextNumber(0.04, 0.2)
+                end
+            end
+            wave.Age = math.min(1, age + (if animated then dt * wave.Speed / period else 0))
+            age = math.max(0, wave.Age)
+            local spin = age * math.pi * 1.6 + wave.Angle
+            local direction = wave.Direction
             local tilt = direction * (0.12 + 0.16 * math.sin(spin * 0.71))
             local centerX = 0.5 + 0.14 * math.sin(spin * 0.87 + strand)
             local centerY = 0.5 + (offset - 0.5) * 0.55 + 0.09 * math.cos(spin * 0.58)
-            local radius = 0.19 + 0.93 * age
+            local radius = 0.36 + 0.81 * age
             local depth = math.clamp(room / width * (0.39 + 0.055 * math.sin(spin)), 0.46, 1.95)
             local diameter = width * radius * 2
-            -- Keep the render target fixed while the curve expands inside it.
-            local layer = Render.Box(sweep, "Wave" .. strand, Offset(0, 0), UDim2.fromScale(1, 1), "CanvasGroup")
             local ring = Render.Box(layer, "Ring", UDim2.fromScale(centerX, centerY), Offset(diameter, diameter * depth))
             Render.Set(ring, "AnchorPoint", Vector2.new(0.5, 0.5))
             local strength = math.sin(math.pi * age) ^ 1.3
@@ -2863,8 +2764,8 @@ do
                 Transparency = RippleLight,
             })
             local curve
-            if layer.Data.Time ~= data.Time or layer.Data.Depth ~= depth or layer.Data.Count ~= count then
-                layer.Data.Time, layer.Data.Depth, layer.Data.Count = data.Time, depth, count
+            if wave.Drawn ~= age or wave.Depth ~= depth then
+                wave.Drawn, wave.Depth = age, depth
                 curve = RippleCurve(age, spin * 1.4 - strand * 0.78, tilt, depth)
             end
             for index, weight in { 7, 3, 1 } do
@@ -2881,6 +2782,280 @@ do
         end
     end
 
+end
+--#endregion
+
+--#region Loading
+do
+    local ArcFade = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0),
+        NumberSequenceKeypoint.new(0.18, 0.52),
+        NumberSequenceKeypoint.new(0.52, 1),
+        NumberSequenceKeypoint.new(1, 1),
+    })
+
+    local function Ease(value: number): number
+        local t = math.clamp(value, 0, 1)
+        return t * t * t * (10 + t * (6 * t - 15))
+    end
+
+    local Loading = {}
+    Loading.__index = Loading
+
+    type Controller = {
+        Title: string?,
+        Logo: (string | number)?,
+        Progress: number,
+        TotalSteps: number,
+        CurrentStep: number,
+        Status: string,
+        Description: string,
+    }
+
+    type Loader = typeof(setmetatable({} :: Controller, Loading))
+
+    function Loading.SetCurrentStep(self: Loader, step: number): ()
+        self.CurrentStep = math.clamp(step, 0, self.TotalSteps)
+        self.Progress = self.CurrentStep / self.TotalSteps
+    end
+
+    function Loading.SetTotalSteps(self: Loader, steps: number): ()
+        self.TotalSteps = math.max(1, steps)
+        Loading.SetCurrentStep(self, self.CurrentStep)
+    end
+
+    function Loading.SetProgress(self: Loader, percent: number): ()
+        Loading.SetCurrentStep(self, self.TotalSteps * math.clamp(percent, 0, 100) / 100)
+    end
+
+    function Loading.SetMessage(self: Loader, message: string): ()
+        self.Status = message
+    end
+
+    function Loading.SetDescription(self: Loader, description: string): ()
+        self.Description = description
+    end
+
+    function Loading.Finish(self: Loader): ()
+        Loading.SetCurrentStep(self, self.TotalSteps)
+    end
+
+    function Vanta.CreateLoading(_settings: Options?): Loader
+        local settings: Options = _settings or {}
+        local state: Controller = {
+            Title = settings.Title,
+            Logo = settings.Logo,
+            Status = settings.Message or settings.Status or "Loading",
+            Description = settings.Description or "",
+            Progress = 0,
+            CurrentStep = 0,
+            TotalSteps = math.max(1, settings.TotalSteps or 100),
+        }
+        local loader = setmetatable(state, Loading)
+        loader:SetCurrentStep(settings.CurrentStep or 0)
+        return loader
+    end
+
+    local RibbonFade = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.12, 0.24),
+        NumberSequenceKeypoint.new(0.48, 0),
+        NumberSequenceKeypoint.new(0.88, 0.22),
+        NumberSequenceKeypoint.new(1, 1),
+    })
+
+    local Glint = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.32, 1),
+        NumberSequenceKeypoint.new(0.46, 0.72),
+        NumberSequenceKeypoint.new(0.5, 0.08),
+        NumberSequenceKeypoint.new(0.54, 0.72),
+        NumberSequenceKeypoint.new(0.68, 1),
+        NumberSequenceKeypoint.new(1, 1),
+    })
+
+    local function Strand(strand: number, phase: number, amplitude: number): { Path2DControlPoint }
+        local points = table.create(15)
+        for sample = 0, 14 do
+            local x = (sample - 1) / 12
+            local a = 7 * x - phase + strand * 1.15
+            local b = 11 * x + phase * 0.68 - strand * 0.84
+            local y = 0.22 * math.sin(a) + 0.095 * math.cos(b) + strand * 0.08
+            local slope = 1.54 * math.cos(a) - 1.045 * math.sin(b)
+            local tangent = amplitude * slope / 36
+            points[sample + 1] = Path2DControlPoint.new(
+                UDim2.fromScale(x, 0.5 + amplitude * y),
+                UDim2.fromScale(-1 / 36, -tangent),
+                UDim2.fromScale(1 / 36, tangent)
+            )
+        end
+        return points
+    end
+
+    local function Ribbon(parent: Node, time: number, progress: number, amplitude: number): ()
+        local silk = Render.Box(parent, "Ribbon", Rect(0, 0, 0.5, -46), Rect(1, 0, 0, 92), "CanvasGroup")
+        Render.Node(silk, "Fade", "UIGradient", { Transparency = RibbonFade })
+        local phase = time * 1.65 + progress * 2.2
+        local update = silk.Data.Phase ~= phase or silk.Data.Amplitude ~= amplitude
+        silk.Data.Phase, silk.Data.Amplitude = phase, amplitude
+        local light = Theme.Accent:Lerp(Theme.Text, 0.18)
+        for index = 1, 17 do
+            local strand = (index - 9) / 8
+            local points = if update then Strand(strand, phase, amplitude) else nil
+
+            local intensity = 0.08 + 0.26 * (1 - math.abs(strand)) ^ 2
+            local line = Render.Node(silk, "Silk" .. index, "Path2D", {
+                Color3 = if index == 9 then light else Theme.Window:Lerp(light, intensity),
+                Thickness = 1,
+                Visible = true,
+                ZIndex = if index == 9 then 3 else 2,
+            })
+            if points then
+                line.Object:SetControlPoints(points)
+            end
+            if index == 9 then
+                for layer, thickness in { 16, 7, 3 } do
+                    local glow = Render.Node(silk, "Bloom" .. layer, "Path2D", {
+                        Color3 = Theme.Window:Lerp(light, 0.026 * layer ^ 2),
+                        Thickness = thickness,
+                        Visible = true,
+                        ZIndex = 1,
+                    })
+                    if points then
+                        glow.Object:SetControlPoints(points)
+                    end
+                end
+                local beam = Render.Box(silk, "Beam", Offset(0, 0), Full, "CanvasGroup")
+                Render.Set(beam, "ZIndex", 4)
+                Render.Node(beam, "Trail", "UIGradient", {
+                    Transparency = Glint,
+                    Offset = Vector2.new((time * 0.43 + progress * 0.36) % 1.4 - 0.7, 0),
+                })
+                local spark = Render.Node(beam, "Crest", "Path2D", {
+                    Color3 = light,
+                    Thickness = 3,
+                    Visible = true,
+                })
+                if points then
+                    spark.Object:SetControlPoints(points)
+                end
+            end
+        end
+    end
+
+    local function Content(card: Node, options: Options, settings: Options, elapsed: number, progress: number, exit: number): ()
+        local appear = Ease((elapsed - 0.14) / 0.46)
+        local release = Ease(exit / 0.35)
+        local width = math.min(438, card.Object.AbsoluteSize.X)
+        local content = Render.Box(card, "Content", Rect(0.5, -width / 2, 0.5, -106), Offset(width, 212), "CanvasGroup")
+        Render.Set(content, "GroupTransparency", 1 - appear * (1 - release))
+        Ribbon(content, elapsed, progress, appear * (1 - release))
+        local left = if settings.Logo then 62 else 24
+        local y = 18 + 10 * (1 - appear) - 12 * release
+        if settings.Logo then
+            Render.Image(content, "Logo", settings.Logo, Offset(24, y), Offset(30, 30), White)
+        end
+        Render.Text(content, "Title", settings.Title or options.Title or "Vanta", Offset(left, y), Rect(1, -left - 110, 0, 31), {
+            Size = 24,
+            Bold = true,
+        })
+        Render.Text(content, "Percent", `{math.floor(progress * 100 + 0.00001)}%`, Rect(1, -110, 0, y), Offset(86, 31), {
+            Align = Enum.TextXAlignment.Right,
+            Size = 24,
+        })
+        local description = settings.Description or ""
+        local bottom = (if description == "" then 167 else 154) + 12 * release
+        local message = settings.Status or "Loading"
+        Render.Text(content, "Status", message, Offset(24, bottom), Rect(1, -48, 0, 19), { Size = 14 })
+        if description ~= "" then
+            Render.Text(content, "Description", description, Offset(24, bottom + 19), Rect(1, -48, 0, 17), {
+                Color = Theme.Secondary,
+                Size = 13,
+            })
+        end
+        local track = Render.Box(content, "Track", Offset(24, 199), Rect(1, -48, 0, 3))
+        Render.Paint(track, Theme.Border, 2)
+        local fill = Render.Box(track, "Fill", Offset(0, 0), UDim2.fromScale(progress, 1))
+        Render.Paint(fill, Theme.Accent, 2)
+        Render.Gradient(fill, Color3.new(0.38, 0.38, 0.42), White, 0)
+    end
+
+    function Render.Loading(node: Node, options: Options, size: Vector2): (number, Vector2)
+        local window = node.Data
+        if window.Loaded or options.Loading == false then
+            window.Loaded = true
+            return 1, Vector2.zero
+        end
+
+        local settings: Options = if type(options.Loading) == "table" then options.Loading else {}
+        local now = Execution.FrameTime
+        window.StartedLoading = window.StartedLoading or now
+        local animated = Theme.Animate and options.Animated ~= false
+        local elapsed = if animated then now - window.StartedLoading else 0
+        local duration = math.max(0, settings.Duration or 2.4)
+        local progress = settings.Progress
+        if progress == nil then
+            progress = if animated and duration > 0 then Ease(elapsed / duration) else 1
+        end
+        progress = math.clamp(progress, 0, 1)
+        if settings.Progress ~= nil and animated then
+            local delta = now - (window.ProgressTime or now)
+            local gap = (window.Displayed or progress) - progress
+            local remaining = gap * math.exp(-22 * delta)
+            if math.abs(remaining) > 0.001 then
+                progress += remaining
+            end
+            window.Displayed, window.ProgressTime = progress, now
+        end
+        if progress >= 1 then
+            window.Ready = window.Ready or math.max(now, window.StartedLoading + 0.58)
+        end
+        local exit = if window.Ready then math.max(0, now - window.Ready) else 0
+        if window.Ready and (not animated or exit >= 0.9) then
+            window.Loaded = true
+            return 1, Vector2.zero
+        end
+
+        local time = if animated then elapsed else 1
+        local spread = Ease(time / 0.42)
+        local unfold = Ease((time - 0.08) / 0.46)
+        local width = math.min(438, size.X)
+        local height = math.min(242, size.Y)
+        local x = 4 + (width - 4) * spread + (size.X - width) * Ease((exit - 0.1) / 0.58)
+        local y = 3 + (height - 3) * unfold + (size.Y - height) * Ease((exit - 0.19) / 0.59)
+        local reveal = Ease((exit - 0.28) / 0.62)
+        local inset = Vector2.new(math.round((size.X - x) / 2), math.round((size.Y - y) / 2))
+        local card = Render.Box(node, "Loading", UDim2.fromScale(0.5, 0.5), Offset(x, y))
+        Render.Set(card, "AnchorPoint", Vector2.new(0.5, 0.5))
+        Render.Set(card, "ClipsDescendants", true)
+        Render.Set(card, "ZIndex", 1)
+        card.Data.CustomTransparency = true
+        Render.Paint(card, Theme.Window:Lerp(Theme.Accent, 0.035 * (1 - reveal)), 15)
+        Render.Set(card, "BackgroundTransparency", reveal)
+        Render.Gradient(card, White, Color3.new(0.58, 0.58, 0.64), 74)
+        for index = 1, 3 do
+            Render.Node(card, "Halo" .. index, "UIStroke", {
+                Color = Theme.Accent,
+                Thickness = index * 5,
+                Transparency = 1 - (1 - reveal) * spread * (0.038 / index + 0.028 * math.sin(exit * 3.4)),
+            })
+        end
+        local edge = Render.Node(card, "Edge", "UIStroke", {
+            Color = Theme.Accent,
+            Thickness = 1,
+            Transparency = 1 - (1 - reveal) * (1 - 0.36 * unfold),
+        })
+        Render.Node(edge, "Light", "UIGradient", { Rotation = time * 90, Transparency = ArcFade })
+        if exit < 0.35 then
+            Content(card, options, settings, time, progress, exit)
+        end
+        return reveal, inset
+    end
+end
+--#endregion
+
+--#region Window
+do
     function Render.Window(id: string, options: Options, body: Body): ()
         local root = Interface.Root
         local node = Render.Node(root, "Window:" .. id, "Frame", { Active = true })
@@ -2910,7 +3085,6 @@ do
             0
         )
         Render.Set(node, "Visible", visible or opacity > 0)
-        Render.Set(node, "Interactable", visible)
         if not visible and opacity <= 0 then
             window.Search = nil
             return
@@ -2925,15 +3099,31 @@ do
         window.Size = window.Size:Max(options.MinSize or Vector2.new(360, 220)):Min(maximum)
         local expansion = VisualTweens.Transition(window.Expansion, if window.Mini then 0 else 1, Theme.Opening, 1)
         local size = Vector2.new(window.Size.X, 48 + (window.Size.Y - 48) * expansion)
+        local reveal, inset = Render.Loading(node, options, size)
+        window.Loading = reveal < 1
+        Render.Set(node, "Interactable", visible and not window.Loading)
+        opacity *= reveal
         local point = Utilities.Clamp(window.Position or (viewport - window.Size) / 2, size)
-        Render.Set(node, "Position", Offset(point.X, point.Y + 14 * (1 - opacity)))
+        local shift = if window.Loading then 0 else 14 * (1 - opacity)
+        Render.Set(node, "Position", Offset(point.X, point.Y + shift))
         Render.Set(node, "Size", Offset(size.X, size.Y))
         Render.Set(node, "ZIndex", window.Z)
-        local shadow = Render.Box(node, "Shadow", Offset(-1, 0), Rect(1, 2, 1, 3))
+        local origin = Offset(inset.X, inset.Y)
+        local bounds = Rect(1, -2 * inset.X, 1, -2 * inset.Y)
+        if window.Loading then
+            local shade = Render.Box(node, "Backdrop", Offset(-point.X, -point.Y), Offset(viewport.X, viewport.Y))
+            Render.Set(shade, "ZIndex", 0)
+            Render.Set(shade, "BackgroundColor3", Theme.Window)
+            local enter = math.min(1, (Execution.FrameTime - window.StartedLoading) / 0.42)
+            Render.Set(shade, "BackgroundTransparency", 1 - 0.6 * enter * (1 - reveal))
+        end
+        local shadow = Render.Box(node, "Shadow", origin + Offset(-1, 0), bounds + Offset(2, 3))
+        Render.Set(shadow, "ZIndex", 0)
         shadow.Data.CustomTransparency = true
         Render.Paint(shadow, Black, 16)
         Render.Set(shadow, "BackgroundTransparency", 1 - (1 - Theme.Shadow) * opacity)
-        if options.Effects then
+        local effects = options.Effects ~= false
+        if effects then
             for index = 1, 5 do
                 Render.Node(
                     shadow,
@@ -2943,13 +3133,19 @@ do
                 )
             end
         end
-        local shell = Render.Box(node, "Shell", Offset(0, 0), Full)
+        -- Crop around a full-size layout so text and columns never reflow as the card opens.
+        local crop = if reveal > 0 then inset else Vector2.zero
+        local shell = Render.Box(node, "Shell", Offset(-crop.X, -crop.Y), Rect(1, 2 * crop.X, 1, 2 * crop.Y))
+        Render.Set(shell, "Visible", reveal > 0)
         Render.Set(shell, "ZIndex", 2)
         local transparency = options.Transparency or Theme.WindowTransparency
         -- Large CanvasGroups can downsample text. Bypass the render target at full opacity.
         local host = node.Object
-        if opacity < 1 or transparency > 0 then
-            local fade = Render.Box(node, "WindowFade", Offset(0, 0), Full, "CanvasGroup")
+        if reveal > 0 and (opacity < 1 or transparency > 0) then
+            local fade = Render.Box(node, "WindowFade", origin, bounds, "CanvasGroup")
+            if window.Loading then
+                Render.Node(fade, "Corner", "UICorner", { CornerRadius = UDim.new(0, 15) })
+            end
             Render.Set(fade, "ZIndex", 2)
             Render.Set(fade, "GroupTransparency", 1 - opacity * (1 - transparency))
             host = fade.Object
@@ -2958,7 +3154,7 @@ do
             shell.Object.Parent = host
         end
         Render.Paint(shell, Theme.Window, 15)
-        local rim = Render.Box(node, "Rim", Offset(0, 0), Full)
+        local rim = Render.Box(node, "Rim", origin, bounds)
         Render.Set(rim, "ZIndex", 6)
         Render.Set(rim, "Interactable", false)
         Render.Node(rim, "Corner", "UICorner", { CornerRadius = UDim.new(0, 15) })
@@ -2968,10 +3164,10 @@ do
             Transparency = 1 - opacity,
         })
         Render.Edge(rim, 12)
-        local edgeTime = if options.Effects then Theme.Sweep * 1.6 else 0
+        local edgeTime = if effects and options.Animated ~= false then Theme.Sweep * 1.6 else 0
         VisualTweens.Sweep(Nodes[rim.Path .. "/Edge/Light"], Vector2.new(0.16, 0), edgeTime)
         Render.Set(shell, "ClipsDescendants", true)
-        if options.Effects then
+        if effects then
             Render.Gradient(shell, White, Color3.new(0.72, 0.72, 0.76), 35)
         end
         local sidebar = options.Sidebar ~= false
@@ -2984,7 +3180,7 @@ do
             local side = Render.Box(shell, "Sidebar", Offset(0, 0), Rect(0, width, 1, 0))
             window.Sidebar = side
             Render.Paint(side, Theme.Sidebar, 11)
-            if options.Effects and expansion > 0 then
+            if effects and expansion > 0 then
                 Render.SidebarWaves(side, options, window.Size.Y, headerHeight)
             end
             Render.Paint(Render.Box(side, "Line", Rect(1, -1, 0, 0), Rect(0, 1, 1, 0)), Theme.Border, 0)
@@ -3870,7 +4066,7 @@ do
                     window.Open:Set(not window.Open:Get())
                     handled = true
                 end
-                if window.WasVisible and window.Search and (not top or top.Z < window.Z) then
+                if window.WasVisible and not window.Loading and window.Search and (not top or top.Z < window.Z) then
                     top = window
                 end
             end
