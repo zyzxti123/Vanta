@@ -1179,7 +1179,15 @@ do
 
     function Vanta.Stack(id: string, options: Options, body: Body): ()
         local node = Render.Item(id, "Stack", options, 0)
-        Render.Layout(node, options)
+        local layout = options
+        local columns = options.Columns
+        local adaptive = Interface.Window and Interface.Window.Responsive
+        local threshold = options.Breakpoint or (adaptive and columns and columns * 172)
+        if threshold and node.Object.AbsoluteSize.X < threshold then
+            layout = table.clone(options)
+            layout.Columns, layout.Weights, layout.Direction = nil, nil, nil
+        end
+        Render.Layout(node, layout)
         Render.Scope(node, body)
     end
 
@@ -2566,12 +2574,13 @@ do
             Tooltip = options.Tooltip,
         }, selectTab, selected)
         local compact = not sub and window.Compact
+        local narrow = not sub and window.Narrow
         Render.Caption(button, {
             Text = options.Text or id,
-            Icon = options.Icon,
+            Icon = if narrow then nil else options.Icon,
             Disabled = options.Disabled,
             Bold = options.Bold ~= false,
-            Size = if compact then Theme.TextSize - 1 elseif sub then Theme.TextSize else Theme.TextSize + 1,
+            Size = if narrow then 13 elseif compact then Theme.TextSize - 1 else Theme.TextSize + (if sub then 0 else 1),
         }, if compact then 9 elseif sub then 14 else 19, 5, if selected then Theme.Text else Theme.Text:Lerp(Theme.Secondary, 0.33))
         if selected and not sub then
             window.SelectedButton = button
@@ -3287,6 +3296,7 @@ do
         end
         window.Node = node
         window.Id = id
+        window.Responsive = options.Responsive == true
         window.Font, window.Bold = Theme.Font, Theme.Bold
         window.Open = options.State or Vanta.State(node.Path, true)
         window.Key = options.Key or Key.RightShift
@@ -3391,9 +3401,13 @@ do
         end
         local sidebar = options.Sidebar ~= false
         local width = if sidebar then options.SidebarWidth or 148 else 0
+        if sidebar and window.Responsive then
+            width = math.min(width, math.max(106, math.floor(size.X * 0.27)))
+        end
         local bar = Render.Box(shell, "Bar", Offset(0, 0), Rect(1, 0, 0, 48))
         local headerHeight = Render.Header(bar, id, options, width, expansion)
         window.Compact = sidebar and width < 160
+        window.Narrow = window.Responsive and width < 140
         if expansion > 0 then
             Render.Paint(Render.Box(bar, "Line", Offset(width, 47), Rect(1, -width, 0, 1)), Theme.Border, 0)
         end
@@ -3427,10 +3441,12 @@ do
                     Text = if compact then "Search" else "Search...",
                     Size = if compact then 13 else Theme.TextSize,
                 }
-                Render.Caption(search, caption, if compact then 5 else 8, 49, Theme.Secondary)
-                local key = Render.Box(search, "Shortcut", Rect(1, -47, 0.5, -10), Offset(42, 20))
-                Render.Paint(key, Theme.Border, 4)
-                Render.Text(key, "Hint", "Ctrl K", Offset(0, 0), Full, { Size = 13, Align = Enum.TextXAlignment.Center })
+                Render.Caption(search, caption, if compact then 5 else 8, if window.Narrow then 5 else 49, Theme.Secondary)
+                if not window.Narrow then
+                    local key = Render.Box(search, "Shortcut", Rect(1, -47, 0.5, -10), Offset(42, 20))
+                    Render.Paint(key, Theme.Border, 4)
+                    Render.Text(key, "Hint", "Ctrl K", Offset(0, 0), Full, { Size = 13, Align = Enum.TextXAlignment.Center })
+                end
             end
         else
             window.Side = nil
@@ -4150,6 +4166,270 @@ do
 end
 --#endregion
 
+--#region Metrics
+do
+    local function Format(value: number, options: Options): string
+        local digits = math.clamp(math.floor(options.Decimals or 0), 0, 8)
+        return (options.Prefix or "") .. string.format(`%.{digits}f`, value) .. (options.Suffix or "")
+    end
+
+    local function Number(node: Node, target: number, options: Options): number
+        local data = node.Data
+        local duration = options.Duration or 0.35
+        local now = Execution.FrameTime
+        if data.Target ~= target then
+            data.From, data.Target = data.Display or options.From or target, target
+            data.Start = if data.Last and now - data.Last < 0.1 then data.Last else now
+        end
+        data.Last = now
+        local animate = Theme.Animate and options.Animated ~= false and duration > 0
+        local t = if animate then math.clamp((now - data.Start) / duration, 0, 1) else 1
+        data.Display = target + (data.From - target) * (1 - t) ^ 3
+        return data.Display
+    end
+
+    function Vanta.AnimatedNumber(id: string, options: Options): Result
+        local node = Render.Item(id, "AnimatedNumber", options, (options.Size or 24) + 6)
+        local target = if options.State then options.State:Get() else options.Value
+        local value = Number(node, target, options)
+        Render.Text(node, "Number", Format(value, options), Offset(0, 0), Full, {
+            Color = options.Color or Theme.Text,
+            Size = options.Size or 24,
+            Bold = options.Bold ~= false,
+            Align = options.Align,
+        })
+        return Utilities.Result(node, value)
+    end
+
+    function Vanta.Graph(id: string, options: Options): Result
+        local node = Render.Item(id, "Graph", options, 156)
+        local data = node.Data
+        local limit = math.clamp(math.floor(options.Capacity or 60), 2, 128)
+        local values = options.Values
+        if not values then
+            data.Samples = data.Samples or {}
+            values = data.Samples
+            if options.Value ~= nil and Execution.FrameTime >= (data.Next or 0) then
+                table.insert(values, options.Value)
+                data.Next = Execution.FrameTime + (options.Interval or 0.25)
+            end
+            while #values > limit do
+                table.remove(values, 1)
+            end
+        end
+
+        local count = math.min(limit, #values)
+        local color = options.Color or Theme.Accent
+        Render.Paint(node, Theme.Input, Theme.Radius, Theme.Border)
+        Render.Text(node, "Name", options.Text or id, Offset(12, 6), Rect(1, -104, 0, 22), { Bold = true })
+        if count == 0 then
+            data.Count = 0
+            Render.Text(node, "Empty", "No samples", Offset(0, 0), Full, { Align = Enum.TextXAlignment.Center })
+            return Utilities.Result(node)
+        end
+
+        local last = values[#values]
+        local low, high = last, last
+        local first = #values - count + 1
+        for index = first, #values do
+            low, high = math.min(low, values[index]), math.max(high, values[index])
+        end
+        low, high = options.Min or low, options.Max or high
+        if high <= low then
+            if not options.Min and not options.Max then
+                low, high = low - 1, high + 1
+            elseif not options.Min then
+                low = high - 1
+            elseif not options.Max then
+                high = low + 1
+            else
+                error("Graph Max must exceed Min")
+            end
+        end
+
+        local text = Format(Number(node, last, options), options)
+        Render.Text(node, "Latest", text, Rect(1, -100, 0, 6), Offset(88, 22), { Align = Enum.TextXAlignment.Right })
+        local plot = Render.Box(node, "Plot", Offset(12, 40), Rect(1, -68, 1, -58))
+        local axis = { Color = Theme.Secondary, Size = 12, Align = Enum.TextXAlignment.Right }
+        Render.Text(node, "High", string.format("%.4g", high), Rect(1, -54, 0, 31), Offset(44, 18), axis)
+        Render.Text(node, "Low", string.format("%.4g", low), Rect(1, -54, 1, -27), Offset(44, 18), axis)
+        for index = 0, 3 do
+            local line = Render.Box(plot, "Grid" .. index, UDim2.fromScale(0, index / 3), Rect(1, 0, 0, 1))
+            Render.Paint(line, Theme.Border, 0)
+        end
+        local dirty = data.Count ~= count or data.Low ~= low or data.High ~= high
+        data.Count, data.Low, data.High = count, low, high
+        data.Previous = data.Previous or {}
+        local points = data.Points or {}
+        data.Points = points
+        if #points > count then
+            table.clear(points)
+        end
+        local y = 0
+        for index = first, #values do
+            local x = if count == 1 then 1 else (index - first) / (count - 1)
+            y = 1 - math.clamp((values[index] - low) / (high - low), 0, 1)
+            local slot = index - first + 1
+            if dirty or data.Previous[slot] ~= y then
+                dirty = true
+                data.Previous[slot] = y
+                points[slot] = Path2DControlPoint.new(UDim2.fromScale(x, y))
+            end
+        end
+        if count > 1 then
+            local path = Render.Node(plot, "Line", "Path2D", { Thickness = 2, Color3 = color, Visible = true, ZIndex = 2 })
+            if dirty then
+                path.Object:SetControlPoints(points)
+            end
+        end
+        local dot = Render.Box(plot, "Tip", Rect(1, -3, y, -3), Offset(6, 6))
+        Render.Set(dot, "ZIndex", 3)
+        Render.Paint(dot, color, 3)
+        return Utilities.Result(node, last)
+    end
+end
+--#endregion
+
+--#region Console
+do
+    type Entry = { Level: string, Text: string, Time: string }
+    local Log = {}
+    Log.__index = Log
+    type Journal = typeof(setmetatable({} :: { Entries: { Entry }, Limit: number }, Log))
+
+    function Vanta.CreateConsole(_capacity: number?): Journal
+        local entries: { Entry } = {}
+        return setmetatable({ Entries = entries, Limit = math.max(1, math.floor(_capacity or 100)) }, Log)
+    end
+
+    function Log.Write(self: Journal, text: string, _level: string?): ()
+        local level = _level or "Info"
+        assert(level == "Info" or level == "Warning" or level == "Error" or level == "Success", "Invalid log level")
+        if #self.Entries >= self.Limit then
+            table.remove(self.Entries, 1)
+        end
+        local entry: Entry = { Text = text, Level = level, Time = tostring(os.date("%H:%M:%S")) }
+        table.insert(self.Entries, entry)
+    end
+
+    function Log.Clear(self: Journal): ()
+        table.clear(self.Entries)
+    end
+
+    function Vanta.Console(id: string, options: Options): ()
+        local log: Journal = options.Log
+        local node = Render.Item(id, "Console", { Width = options.Width, Disabled = options.Disabled }, 0)
+        Render.Layout(node, { Gap = 7 })
+        Render.Scope(node, function(): ()
+            local query = ""
+            Vanta.Row("Tools", 2, function(): ()
+                query = Vanta.Search("Filter", { Placeholder = "Filter logs..." }).Value:lower()
+                if Vanta.Button("Clear", { Icon = "trash-2", Text = "Clear" }).Clicked then
+                    log:Clear()
+                end
+            end, { Weights = { 3, 1 }, Breakpoint = 290 })
+            local level = Vanta.Dropdown("Level", {
+                Items = { "All", "Info", "Warning", "Error", "Success" },
+                Default = "All",
+                Save = false,
+            }).Value
+            Vanta.Scroll("Messages", { Height = options.Height or 160, Gap = 4 }, function(): ()
+                local row = 0
+                for index = #log.Entries, 1, -1 do
+                    local entry = log.Entries[index]
+                    if level ~= "All" and level ~= entry.Level then
+                        continue
+                    end
+                    local text = `{entry.Time}  [{entry.Level}]  {entry.Text}`
+                    if not text:lower():find(query, 1, true) then
+                        continue
+                    end
+                    row += 1
+                    local color = if entry.Level == "Info" then Theme.Text else Theme[entry.Level]
+                    Vanta.Label(tostring(row), { Text = text, Color = color, Size = 14, Wrap = true })
+                end
+                if row == 0 then
+                    Vanta.Description("Empty", "No matching messages")
+                end
+            end)
+        end)
+    end
+end
+--#endregion
+
+--#region Adaptive Layout
+do
+    function Vanta.Responsive(id: string, options: Options, body: (boolean, number) -> ()): ()
+        local node = Render.Item(id, "Responsive", options, 0)
+        local width = node.Object.AbsoluteSize.X
+        local compact = width < (options.Breakpoint or 560)
+        local layout = table.clone(options)
+        if compact then
+            layout.Columns, layout.Weights, layout.Direction = nil, nil, nil
+        else
+            layout.Columns = math.max(1, options.Columns or 2)
+        end
+        Render.Layout(node, layout)
+        Render.Scope(node, function(): ()
+            body(compact, width)
+        end)
+    end
+
+    function Vanta.ErrorBoundary(id: string, options: Options, body: Body): boolean
+        local node = Render.Item(id, "Boundary", options, 0)
+        Render.Layout(node, { Gap = 6 })
+        local data = node.Data
+        if data.Reset ~= options.ResetKey then
+            data.Reset, data.Error = options.ResetKey, nil
+        end
+        if not data.Error then
+            local context, theme = Interface, Theme
+            local child = Render.Box(node, "Protected", Offset(0, 0), Rect(1, 0, 0, 0))
+            Render.Set(child, "AutomaticSize", Enum.AutomaticSize.Y)
+            Render.Layout(child, options)
+            Interface = table.clone(context)
+            Interface.Parent = child
+            Theme = table.clone(theme)
+            local ok, message = xpcall(function(): boolean
+                body()
+                return true
+            end, function(err: unknown): string
+                return debug.traceback(tostring(err), 2)
+            end)
+            Interface, Theme = context, theme
+            if ok then
+                return true
+            end
+
+            data.Error = tostring(message)
+            local prefix = child.Path .. "/"
+            for path, item in Nodes do
+                if path == child.Path or path:sub(1, #prefix) == prefix then
+                    item.Frame = -1
+                    Execution.Shortcuts[path] = nil
+                end
+            end
+            if options.OnError then
+                local handled, problem = pcall(options.OnError, data.Error)
+                if not handled then
+                    warn(problem)
+                end
+            else
+                warn(data.Error)
+            end
+        end
+
+        Render.Scope(node, function(): ()
+            Vanta.Label("Failure", { Text = options.Text or "Component unavailable", Color = Theme.Error })
+            if Vanta.Button("Retry", { Text = "Retry", Icon = "refresh-cw" }).Clicked then
+                data.Error = nil
+            end
+        end)
+        return false
+    end
+end
+--#endregion
+
 --#region Component Styles
 do
     local function RestoreTheme<R...>(previous: Options, ...: R...): R...
@@ -4204,6 +4484,9 @@ do
     Vanta.Button = Styled(Vanta.Button)
     Vanta.IconButton = Vanta.Button
     Vanta.Image = Styled(Vanta.Image)
+    Vanta.AnimatedNumber = Styled(Vanta.AnimatedNumber)
+    Vanta.Graph = Styled(Vanta.Graph)
+    Vanta.Console = Styled(Vanta.Console)
     Vanta.Custom = Styled(Vanta.Custom)
     Vanta.Viewport = Styled(Vanta.Viewport)
     Vanta.Icon = Vanta.Image

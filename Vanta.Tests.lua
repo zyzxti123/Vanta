@@ -417,4 +417,69 @@ do
 end
 --#endregion
 
+--#region Diagnostics
+do
+    local log = Vanta.CreateConsole(2)
+    log:Write("First")
+    log:Write("Second", "Warning")
+    log:Write("Third", "Success")
+    assert(#log.Entries == 2 and log.Entries[1].Text == "Second")
+    local samples = { 4, 4, 4 }
+    local width, errors, revision = 640, 0, 0
+    local compact, healthy = false, false
+    local value = Vanta.State("Reading", -1.25)
+    local function draw(): ()
+        Vanta.Window("Diagnostics", { Loading = false }, function(): ()
+            Vanta.Responsive("Panels", { Width = width }, function(small: boolean): ()
+                compact = small
+                Vanta.Graph("Series", { Values = samples, Capacity = 2 })
+                Vanta.Console("Log", { Log = log })
+            end)
+            healthy = Vanta.ErrorBoundary("Panel", {
+                ResetKey = revision,
+                OnError = function(): ()
+                    errors += 1
+                end,
+            }, function(): ()
+                Vanta.Section("Nested", {}, function(): ()
+                    Vanta.Button("Partial", {})
+                    if revision == 0 then
+                        error("Test failure")
+                    end
+                end)
+            end)
+            Vanta.AnimatedNumber("Reading", { State = value, From = 0, Decimals = 2, Suffix = " ms" })
+        end)
+    end
+
+    local screen = Vanta.Start(draw, { Manual = true })
+    Vanta.Style({ Animate = false }, function(): ()
+        Vanta.Step()
+        Vanta.Step()
+        assert(not compact and not healthy and errors == 1)
+        assert(screen:FindFirstChild("Button:Retry", true) and not screen:FindFirstChild("Button:Partial", true))
+        local graph = assert(screen:FindFirstChild("Graph:Series", true))
+        local line = graph:FindFirstChild("Line", true) :: Path2D
+        assert(#line:GetControlPoints() == 2)
+        local number = assert(screen:FindFirstChild("AnimatedNumber:Reading", true))
+        local label = number:FindFirstChild("Number") :: TextLabel
+        local initial = label.Text
+        assert(initial == "-1.25 ms")
+        table.clear(samples)
+        log:Clear()
+        width, revision = 240, 1
+        value:Set(3)
+        Vanta.Step()
+        Vanta.Step()
+        assert(compact and healthy and errors == 1 and #log.Entries == 0)
+        assert(label.Text == "3.00 ms" and not line.Parent)
+        assert(not screen:FindFirstChild("Button:Retry", true) and screen:FindFirstChild("Button:Partial", true))
+        samples = { 2, 8 }
+        Vanta.Step()
+        assert(graph:FindFirstChild("Line", true))
+    end)
+    Vanta.Shutdown()
+end
+--#endregion
+
 return true

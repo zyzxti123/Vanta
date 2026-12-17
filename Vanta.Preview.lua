@@ -373,6 +373,64 @@ do
 end
 --#endregion
 
+--#region Diagnostics
+do
+    local Log = Vanta.CreateConsole(60)
+    local Started, Frames, Rate, Last = 0, 0, 0, 0
+    local Fail = false
+    Log:Write("Diagnostics ready", "Success")
+    Log:Write("Resize the window to stack the panels.")
+
+    function Preview.Diagnostics(): ()
+        local now = os.clock()
+        if now - Last > 1 or Last == 0 then
+            Started, Frames = now, 0
+        end
+        Last = now
+        Frames += 1
+        if now - Started >= 0.5 then
+            Rate = Frames / (now - Started)
+            Frames, Started = 0, now
+        end
+        Vanta.Responsive("Dashboard", { Breakpoint = 810 }, function(compact: boolean): ()
+            Vanta.Section("Performance", { Icon = "activity" }, function(): ()
+                Vanta.AnimatedNumber("Frames", { Value = Rate, Suffix = " FPS", Size = 30, From = 0 })
+                Vanta.Graph("Timing", {
+                    Text = "Frame Time",
+                    Value = if Rate > 0 then 1000 / Rate else nil,
+                    Suffix = " ms",
+                    Decimals = 1,
+                    Color = Color3.fromHex("8B9CF5"),
+                    Height = if compact then 120 else 174,
+                })
+                if Vanta.Button("Sample", { Text = "Log Sample", Icon = "plus" }).Clicked then
+                    Log:Write(string.format("%.1f FPS", Rate))
+                end
+            end)
+            Vanta.Section("Console", { Icon = "terminal" }, function(): ()
+                Vanta.Console("Log", { Log = Log, Height = if compact then 110 else 176 })
+            end)
+        end)
+        Vanta.Section("Recovery", { Text = "Error Boundary", Icon = "shield" }, function(): ()
+            Vanta.ErrorBoundary("Demo", {
+                Text = "Demo stopped. The other panels are still live.",
+                OnError = function(_message: string): ()
+                    Log:Write("Simulated component failure", "Error")
+                end,
+            }, function(): ()
+                if Fail then
+                    Fail = false
+                    error("Preview exception")
+                end
+                if Vanta.Button("Fail", { Text = "Simulate Error", Danger = true }).Clicked then
+                    Fail = true
+                end
+            end)
+        end)
+    end
+end
+--#endregion
+
 --#region Startup
 do
     local Fonts: { [string]: Enum.Font } = {
@@ -407,7 +465,8 @@ do
             Font = Fonts[font:Get()],
             Logo = "@VantaLogo",
             Size = Vector2.new(1050, 760),
-            MinSize = Vector2.new(925, 390),
+            MinSize = Vector2.new(360, 390),
+            Responsive = true,
             SidebarWidth = 178,
             Loading = { Duration = 3, Status = "Preparing Interface" },
         }, function(): ()
@@ -419,6 +478,7 @@ do
                 Vanta.SubTab("Extensions", { Text = "Extensions", Icon = "box", Lazy = true }, Preview.Extensions)
             end)
 
+            Vanta.Tab("Diagnostics", { Icon = "activity", Lazy = true }, Preview.Diagnostics)
             Vanta.Tab("Palette", { Text = "Palette", Icon = "palette" }, function(): ()
                 Vanta.Section("Theme", { Text = "Theme Colors", Icon = "pipette" }, function(): ()
                     Vanta.ColorPicker("Accent", { Text = "Accent Color", State = accent, Default = Color3.fromHex("EEEEF0") })

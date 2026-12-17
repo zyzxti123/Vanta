@@ -10,6 +10,14 @@ Right Shift hides or restores the showcase. Ctrl+K searches the frontmost search
 
 The main showcase uses a 1050 × 760 window. General follows the reference grid. Components contains the compact color picker, range slider and status controls. Palette edits theme colors, Icons searches the Lucide catalog, Motion adjusts transitions and scene blur, and Windows controls the Inspector.
 
+Open Diagnostics to see live frame times, filter messages and test recovery with Simulate Error and Retry. Resize the window to switch between two columns and a vertical stack.
+
+If a Studio importer limits Source to 200,000 characters, copy a version without leading indentation from the project root using PowerShell. Keep the formatted source for editing.
+
+```powershell
+((Get-Content -Raw -Encoding UTF8 .\Dependencies\Library\Vanta.lua) -replace '(?m)^ +','') | Set-Clipboard
+```
+
 ## Minimal client
 
 ```luau
@@ -199,6 +207,35 @@ Vanta.Section("Notes", { Scroll = "Vertical", ScrollHeight = 120, Collapsible = 
     Vanta.Label("Details", { Text = description, Wrap = true })
 end)
 ```
+
+## Diagnostics and responsive layouts
+
+Create the log once. Call DrawMetrics from a window or tab body. Write messages from events so each event produces one entry.
+
+```lua
+local log = Vanta.CreateConsole(100)
+log:Write("Ready", "Success")
+
+local function DrawMetrics(frameMs: number): ()
+    Vanta.Responsive("Panels", { Breakpoint = 640 }, function(compact: boolean, width: number): ()
+        Vanta.ErrorBoundary("Metrics", {
+            OnError = function(message: string): ()
+                log:Write(message, "Error")
+            end,
+        }, function(): ()
+            Vanta.AnimatedNumber("Time", { Value = frameMs, Decimals = 1, Suffix = " ms" })
+            Vanta.Graph("Frame time", { Value = frameMs, Min = 0, Interval = 0.25, Suffix = " ms" })
+        end)
+        Vanta.Console("Events", { Log = log, Height = if compact then 120 else 160 })
+    end)
+end
+```
+
+- `AnimatedNumber` accepts a numeric `Value` or `State`. Its result contains the displayed value. Set `From` for the first transition, `Duration` in seconds (default 0.35), `Prefix`, `Suffix` and `Decimals` (0–8). Either `Animated = false` or theme `Animate = false` skips interpolation.
+- `Graph` samples `Value` while mounted or reads an ordered array of `Values`. The latest 60 samples are shown by default. Set `Capacity` from 2 to 128. Use `Min` and `Max` to fix either edge of the automatic range. The result holds the latest sample.
+- `CreateConsole` keeps the newest 100 entries by default. Use `log:Write(text, level)` with Info (default), Success, Warning or Error. The console displays only explicit writes. Search and level filters affect the view. Clear and `log:Clear()` remove all entries.
+- `Responsive` passes compact mode and available width in pixels to its body. Below `Breakpoint` (default 560) it stacks children vertically. Otherwise it uses `Columns` (default 2) with optional `Weights` and `Gap`. Set `Responsive = true` on a window to adapt its sidebar and rows too. Choose a suitable `MinSize` and override individual row thresholds with `Breakpoint`.
+- `ErrorBoundary` returns true on success. A synchronous draw error replaces that subtree with `Text` and Retry, calls `OnError` once and returns false. Change `ResetKey` to retry programmatically. Asynchronous tasks and external side effects remain the caller's responsibility.
 
 ## Widget reference
 
