@@ -483,11 +483,11 @@ do
         Animate = true,
         Hover = 0.1,
         Press = 0.08,
-        Toggle = 0.14,
+        Toggle = 0.21,
         Tab = 0.26,
         Collapse = 0.28,
         Sweep = 2.8,
-        Click = 0.3,
+        Click = 0.18,
         Popup = 0.16,
         Toast = 0.22,
         NotificationPosition = "BottomRight",
@@ -658,7 +658,6 @@ do
         end
     end
 
-    -- Keep layout bounds fixed while the inner highlight grows and fades.
     local function DrawClick(node: Node): ()
         local elapsed = os.clock() - node.Data.ActivatedAt
         if not Theme.Animate or elapsed >= Theme.Click then
@@ -667,21 +666,14 @@ do
         end
 
         local t = elapsed / Theme.Click
-        local spread = Services.Tween:GetValue(t, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
         local flash = Render.Node(node, "PressLight", "Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromScale(0.32 + spread * 0.68, 0.76 + spread * 0.24),
+            Size = Full,
             BackgroundColor3 = Theme.Accent,
-            BackgroundTransparency = 1 - Theme.Glow * (1 - t),
+            BackgroundTransparency = 1 - Theme.Glow * 0.32 * (1 - t) ^ 2,
             ZIndex = 5,
             Interactable = false,
         })
         Render.Node(flash, "Corner", "UICorner", { CornerRadius = UDim.new(0, Theme.Radius) })
-        Render.Node(flash, "Ring", "UIStroke", {
-            Color = Theme.Accent,
-            Transparency = 1 - math.min(1, Theme.Glow * 3) * (1 - t),
-        })
     end
 
     function Render.Node(parent: Node, name: string, class: string, props: Options): Node
@@ -735,7 +727,11 @@ do
             signal:Connect(function(...: any): ()
                 if node.Object.Parent and not node.Data.Disabled then
                     if event == "Activated" and node.Object:IsA("TextButton") and node.Object.Name ~= "Blocker" then
-                        node.Data.ActivatedAt = os.clock()
+                        if node.Data.PressMotion then
+                            node.Data.PressMotion.Complete = true
+                        else
+                            node.Data.ActivatedAt = os.clock()
+                        end
                     end
                     node.Events[event](...)
                 end
@@ -926,6 +922,41 @@ SOFTWARE.
         tween:Play()
     end
 
+    function VisualTweens.Press(node: Node): number
+        local motion = node.Data.PressMotion
+        if not motion then
+            motion = { Phase = 0 }
+            node.Data.PressMotion = motion
+            Render.On(node, "MouseButton1Down", function(): ()
+                node.Data.Pressed = true
+            end)
+            Render.On(node, "MouseButton1Up", function(): ()
+                node.Data.Pressed = false
+            end)
+        end
+
+        if node.Data.Disabled or not Theme.Animate then
+            motion.Phase, motion.Complete = 0, false
+            node.Data.Pressed = false
+            motion.Time = Execution.FrameTime
+            return 0
+        end
+
+        -- Even a tap between frames should finish the short compression before releasing.
+        local down = node.Data.Pressed or motion.Complete
+        local duration = if down then Theme.Press else Theme.Click
+        local now = Execution.FrameTime
+        local step = if duration > 0 then (now - (motion.Time or now)) / duration else 1
+        motion.Time = now
+        motion.Phase = math.clamp(motion.Phase + (if down then step else -step), 0, 1)
+        if motion.Phase == 1 then
+            motion.Complete = false
+        end
+
+        local phase = motion.Phase
+        return phase * phase * (3 - 2 * phase)
+    end
+
     function VisualTweens.Highlight(node: Node, active: boolean, radius: number): ()
         local glow = Render.Node(node, "Highlight", "Frame", {
             BackgroundColor3 = Theme.Accent,
@@ -938,10 +969,10 @@ SOFTWARE.
         local size = if pressed then -4 elseif node.Data.Hover then 2 else 0
         local duration = if pressed then Theme.Press else Theme.Hover
         Render.Set(glow, "Size", Rect(1, size, 1, size), duration)
-        local alpha = if pressed then Theme.Glow elseif node.Data.Hover then Theme.Glow * 0.52 else 0
+        local alpha = if pressed then Theme.Glow * 0.26 elseif node.Data.Hover then Theme.Glow * 0.2 else 0
         Render.Set(glow, "BackgroundTransparency", 1 - alpha, duration)
         if active then
-            local pulse = Render.Node(glow, "Pulse", "UIStroke", { Color = Theme.Accent, Thickness = 3 })
+            local pulse = Render.Node(glow, "Pulse", "UIStroke", { Color = Theme.Accent, Thickness = 2 })
             local running = Theme.Animate and node.Data.Hover == true
             if pulse.Data.Running ~= running or pulse.Data.Strength ~= Theme.Glow then
                 pulse.Data.Running = running
@@ -950,10 +981,10 @@ SOFTWARE.
                     pulse.Tweens.Pulse:Cancel()
                     pulse.Tweens.Pulse = nil
                 end
-                pulse.Object.Transparency = 1 - Theme.Glow * 0.35
+                pulse.Object.Transparency = 1 - Theme.Glow * 0.2
                 if running then
                     local info = TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, -1, true)
-                    local tween = Services.Tween:Create(pulse.Object, info, { Transparency = 1 - Theme.Glow })
+                    local tween = Services.Tween:Create(pulse.Object, info, { Transparency = 1 - Theme.Glow * 0.55 })
                     pulse.Tweens.Pulse = tween
                     tween:Play()
                 end
@@ -980,33 +1011,40 @@ SOFTWARE.
         Render.Node(edge, "Light", "UIGradient", { Color = EdgeLight, Rotation = angle })
     end
 
-    function Render.Action(node: Node, options: Options, callback: Body, _selected: boolean?): ()
+    function Render.Action(node: Node, options: Options, callback: Body, _selected: boolean?, _surface: Node?): ()
         Render.Track(node, options)
         Render.On(node, "Activated", function(): ()
             node.Data.Clicked = true
             callback()
         end)
-        Render.On(node, "MouseButton1Down", function(): ()
-            node.Data.Pressed = true
-        end)
-        Render.On(node, "MouseButton1Up", function(): ()
-            node.Data.Pressed = false
-        end)
+        if _surface then
+            _surface.Data.Pressed = node.Data.Pressed
+            _surface.Data.Hover = node.Data.Hover
+        else
+            Render.On(node, "MouseButton1Down", function(): ()
+                node.Data.Pressed = true
+            end)
+            Render.On(node, "MouseButton1Up", function(): ()
+                node.Data.Pressed = false
+            end)
+        end
+
+        local surface = _surface or node
         local base = options.Color or Theme.Input
-        local color = if _selected then base:Lerp(Theme.Accent, if options.Side then 0.12 else 0.28) else base
-        local amount = if node.Data.Pressed then 0.06 elseif node.Data.Hover then 0.025 else 0
+        local color = if _selected then base:Lerp(Theme.Accent, if options.Side then 0.09 else 0.19) else base
+        local amount = if node.Data.Pressed then 0.01 elseif node.Data.Hover then 0.025 else 0
         local duration = if node.Data.Pressed then Theme.Press elseif _selected then Theme.Tab else Theme.Hover
         local border = if _selected
-            then (if options.Side then Theme.Border:Lerp(White, 0.12) else Theme.Accent)
+            then Theme.Border:Lerp(Theme.Accent, if options.Side then 0.11 else 0.44)
             elseif options.Flat then nil
             else Theme.Border
-        Render.Paint(node, color:Lerp(White, amount), Theme.Radius, border, duration)
+        Render.Paint(surface, color:Lerp(White, amount), Theme.Radius, border, duration)
         if _selected and not options.Side then
-            Render.Node(node, "Gradient", "UIGradient", { Color = Glass, Rotation = 90 })
+            Render.Node(surface, "Gradient", "UIGradient", { Color = Glass, Rotation = 90 })
         else
-            Render.Gradient(node, White, Color3.new(0.78, 0.78, 0.8), if options.Side then 18 else 90)
+            Render.Gradient(surface, White, Color3.new(0.78, 0.78, 0.8), if options.Side then 18 else 90)
         end
-        VisualTweens.Highlight(node, _selected == true and not options.Side, Theme.Radius)
+        VisualTweens.Highlight(surface, _selected == true and not options.Side, Theme.Radius)
     end
 
     function Render.Drag(node: Node, start: (Vector2) -> (Vector2) -> ()): ()
@@ -1155,7 +1193,7 @@ do
     function Render.Panel(id: string, options: Options, body: Body, tree: boolean): ()
         local node = Render.Item(id, if tree then "Tree" else "Section", options, 0)
         if not tree then
-            Render.Paint(node, Theme.Section, Theme.Radius + 4, Theme.Border:Lerp(White, 0.22))
+            Render.Paint(node, Theme.Section, Theme.Radius + 4, Theme.Border:Lerp(White, 0.1))
             Render.Edge(node, 22)
             Render.Gradient(node, Color3.new(0.88, 0.88, 0.9), Color3.new(0.63, 0.63, 0.68), 65)
         end
@@ -1329,7 +1367,11 @@ do
         if options.Primary then
             style.Bold = true
         end
-        Render.Action(node, style, function(): () end, options.Selected or options.Primary)
+        local press = VisualTweens.Press(node)
+        -- Animate only the backing plate so text never reflows during a press.
+        local surface = Render.Box(node, "Surface", Offset(2 * press, 2 * press), Rect(1, -4 * press, 1, -2 * press))
+        Render.Set(surface, "ZIndex", 0)
+        Render.Action(node, style, function(): () end, options.Selected or options.Primary, surface)
         local color = options.TextColor or Theme.Text
         if options.Icon and not options.Text then
             local size = Theme.IconSize
@@ -1499,25 +1541,33 @@ do
             Offset(if toggle then 35 else 18, 18)
         )
         local accent = ControlAccent(Theme.Accent)
-        local fill = if toggle
-            then Theme.Input:Lerp(accent, if node.Data.Hover then 0.66 else 0.54)
-            elseif radio then Theme.Input:Lerp(accent, 0.11)
-            else Theme.Accent
-        local edge = if toggle then Theme.Border else Theme.Secondary:Lerp(Theme.Window, 0.35)
-        if selected then
-            edge = if toggle
-                then fill:Lerp(accent, 0.32)
-                elseif radio then accent:Lerp(Theme.Border, 0.24)
-                else Theme.Accent
-        end
-        Render.Paint(box, if selected then fill else base, if kind == "Checkbox" then 4 else 10, edge, Theme.Toggle)
         Render.Gradient(box, White, Color3.new(0.73, 0.73, 0.77))
         if toggle then
-            local knob = Render.Node(box, "Knob", "Frame", { Size = Offset(14, 14) })
-            Render.Set(knob, "Position", if selected then Offset(19, 2) else Offset(2, 2), Theme.Toggle)
-            Render.Paint(knob, if selected then White else Theme.Secondary, 8, nil, Theme.Toggle)
+            local press = VisualTweens.Press(node)
+            local goal = if selected then 1 else 0
+            local travel = VisualTweens.Transition(box.Data, goal, Theme.Toggle, goal)
+            local stretch = 3 * press + 8 * travel * (1 - travel)
+            local hover = VisualTweens.Transition(node.Data, if node.Data.Hover then 1 else 0, Theme.Hover, 0)
+            local track = Theme.Input:Lerp(Theme.Border, hover):Lerp(accent, travel * (0.39 + 0.04 * hover))
+            Render.Paint(box, track, 10, Theme.Border:Lerp(accent, travel * 0.42))
+
+            local knob = Render.Node(box, "Knob", "Frame", {
+                Position = Offset(2 + (17 - stretch) * travel, 2),
+                Size = Offset(14 + stretch, 14),
+            })
+            local onColor = Theme.Text:Lerp(accent, 0.18):Lerp(Theme.Secondary, 0.09)
+            Render.Paint(knob, Theme.Secondary:Lerp(onColor, travel), 8)
             Render.Node(knob, "Shadow", "UIStroke", { Color = Black, Transparency = 0.72 })
-        elseif radio then
+            return Utilities.Result(node, value)
+        end
+
+        local fill = if radio then Theme.Input:Lerp(accent, 0.11) else Theme.Accent
+        local edge = Theme.Secondary:Lerp(Theme.Window, 0.35)
+        if selected then
+            edge = if radio then accent:Lerp(Theme.Border, 0.24) else Theme.Accent
+        end
+        Render.Paint(box, if selected then fill else base, if radio then 10 else 4, edge, Theme.Toggle)
+        if radio then
             local dot = Render.Node(box, "Knob", "Frame", {
                 Position = UDim2.fromScale(0.5, 0.5),
                 AnchorPoint = Vector2.new(0.5, 0.5),
@@ -2052,9 +2102,9 @@ do
             Text = options.Text or id,
             Icon = options.Icon,
             Disabled = options.Disabled,
-            Bold = selected,
+            Bold = options.Bold ~= false,
             Size = if sub then Theme.TextSize else Theme.TextSize + 1,
-        }, if sub then 14 else 19, 5)
+        }, if sub then 14 else 19, 5, if selected then Theme.Text else Theme.Text:Lerp(Theme.Secondary, 0.33))
         if selected and not sub then
             window.SelectedButton = button
         end
@@ -2115,7 +2165,7 @@ do
         mark.Data.Tab = tab
         Render.Set(mark, "Position", Offset(delta.X, delta.Y + 4), if moving then Theme.Tab else nil)
         local accent = if button.Data.Danger then Theme.DangerAccent else Theme.Accent
-        Render.Paint(mark, accent, 3)
+        Render.Paint(mark, Theme.Secondary:Lerp(accent, 0.72), 3)
         Render.Node(mark, "Glow", "UIStroke", { Color = accent, Thickness = 3, Transparency = 1 - Theme.Glow * 0.6 })
         local light = Render.Gradient(mark, Theme.Secondary, White)
         VisualTweens.Sweep(light, Vector2.new(0, 0.38), Theme.Sweep * 0.6)
@@ -2207,7 +2257,11 @@ do
         Render.Set(rim, "ZIndex", 6)
         Render.Set(rim, "Interactable", false)
         Render.Node(rim, "Corner", "UICorner", { CornerRadius = UDim.new(0, 15) })
-        Render.Node(rim, "Edge", "UIStroke", { Color = Theme.Accent, Thickness = 1.3, Transparency = 1 - opacity })
+        Render.Node(rim, "Edge", "UIStroke", {
+            Color = Theme.Border:Lerp(Theme.Accent, 0.32),
+            Thickness = 1,
+            Transparency = 1 - opacity,
+        })
         Render.Edge(rim, 12)
         local edgeTime = if options.Effects then Theme.Sweep * 1.6 else 0
         VisualTweens.Sweep(Nodes[rim.Path .. "/Edge/Light"], Vector2.new(0.16, 0), edgeTime)
