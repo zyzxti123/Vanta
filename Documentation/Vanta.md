@@ -155,7 +155,7 @@ Common options include Text for display or search, Disabled, Tooltip, Width, Hei
 | Slider, RangeSlider | Min, Max, Step, Suffix. Scalar or ordered pair of numbers. Default bounds 0–100 and step 1. |
 | Input, Search | Placeholder, Multiline, Live, Numeric, Min, Max, Step. Text changes live by default. Numeric values commit on focus loss. Search adds a search icon and returns the query. |
 | Dropdown, ListBox, Segmented | Items is an array of strings. Multi on Dropdown and ListBox returns an array. Searchable adds a filter to Dropdown. Query filters ListBox. RowHeight defaults to 20 px. Allow 4 px of vertical padding plus the desired rows. Multi-select chips remove values on click. Segmented takes an optional Icons array corresponding to Items. |
-| Keybind | Enum.KeyCode. Click to capture a replacement. Pass a boolean state as Toggle to flip it on key press, or read Value for custom shortcuts. |
+| Keybind | Enum.KeyCode. Click to capture a replacement. Pass a boolean state as Toggle to flip it on key press, or read Value for custom shortcuts. Once registered, Toggle keeps working while the window is hidden or minimized. Removing the window from the draw callback unregisters its shortcuts. |
 | ColorPicker | Color3 state. Optional Alpha is a separate numeric state from 0 to 1 for opacity. Reset restores Default or the opening color. |
 | Progress | Value, Min, Max, Suffix, Color |
 | Status, Badge | Text, Color and optional Icon |

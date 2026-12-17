@@ -1990,7 +1990,7 @@ do
         local node = Render.Item(id, "Keybind", options, 28, "TextButton")
         local state = Utilities.State(node, options, Key.F)
         if options.Toggle and not options.Disabled and not (Interface.Window and Interface.Window.Loading) then
-            Execution.Shortcuts[node] = options.Toggle
+            Execution.Shortcuts[node.Path] = { Key = state, Toggle = options.Toggle, Window = Interface.Window }
         end
         Render.Caption(node, options, 0, math.max(40, #state:Get().Name * 8 + 22))
         local keyWidth = math.max(34, #state:Get().Name * 8 + 16)
@@ -3276,6 +3276,7 @@ do
             window.Open:Set(false)
         end)
         if expansion > 0 or not window.Mini then
+            window.BodyFrame = Execution.Frame
             local left = if sidebar then width + 12 elseif headerHeight == 0 then 12 else 150
             window.Top = Render.Box(bar, "SubTabs", Offset(left, 6), Rect(1, -left - 90, 0, 37), "ScrollingFrame")
             Render.Scroll(window.Top, true)
@@ -4122,9 +4123,9 @@ do
             end
 
             if not handled then
-                for node, toggle in Execution.Shortcuts do
-                    if node.Data.State:Get() == code then
-                        toggle:Set(not toggle:Get())
+                for _, shortcut in Execution.Shortcuts do
+                    if shortcut.Key:Get() == code then
+                        shortcut.Toggle:Set(not shortcut.Toggle:Get())
                         return
                     end
                 end
@@ -4182,6 +4183,7 @@ do
             Execution.Frames = 0
             Execution.Sample = Execution.FrameTime
         end
+        Execution.Shortcuts, Execution.LastShortcuts = Execution.LastShortcuts, Execution.Shortcuts
         table.clear(Execution.Shortcuts)
         Interface.Windows = {}
         Interface.Tooltip = nil
@@ -4189,6 +4191,14 @@ do
         Execution.Draw()
         if not Execution.Screen then
             return
+        end
+
+        -- Hidden and minimized windows skip their bodies, but their state bindings remain live.
+        for path, shortcut in Execution.LastShortcuts do
+            local window = shortcut.Window
+            if window and window.Node.Frame == Execution.Frame and window.BodyFrame ~= Execution.Frame then
+                Execution.Shortcuts[path] = shortcut
+            end
         end
 
         UpdateBlur()
@@ -4220,7 +4230,6 @@ do
     local function ConnectRenderer(screen: ScreenGui): RBXScriptConnection
         local running = false
         local retryAt, failures = 0, 0
-        local spare = {}
         local warnings: { string } = {}
         local resetAt = 0
         local function report(message: unknown): string
@@ -4252,7 +4261,6 @@ do
             local previous = Theme
             local font, bold = previous.Font, previous.Bold
             local windows = Interface.Windows
-            spare, Execution.Shortcuts = Execution.Shortcuts, spare
             local ok = xpcall(Vanta.Step, report)
             running = false
             if Execution.Screen ~= screen then
@@ -4267,7 +4275,7 @@ do
             Theme = previous
             Theme.Font, Theme.Bold = font, bold
             Interface = { Root = Interface.Root, Windows = windows }
-            spare, Execution.Shortcuts = Execution.Shortcuts, spare
+            Execution.Shortcuts, Execution.LastShortcuts = Execution.LastShortcuts, Execution.Shortcuts
             Execution.Drag, Execution.Binding, Execution.Popup = nil, nil, nil
             local now = os.clock()
             failures = math.min(failures + 1, 6)
@@ -4299,6 +4307,7 @@ do
         Execution.Draw = draw
         Execution.Frame, Execution.Serial, Execution.Z = 0, 0, 0
         Execution.Shortcuts = {}
+        Execution.LastShortcuts = {}
 
         local root = Instance.new("Frame")
         root.Name = "Viewport"
