@@ -1,0 +1,435 @@
+--!strict
+
+local Vanta = require(script.Parent.Vanta)
+local Preview = {}
+
+--#region Showcase
+do
+    function Preview.Home(): ()
+        Vanta.Banner("Hero", {
+            Text = "Welcome to <b>Vanta</b>",
+            Description = "Immediate-mode UI framework",
+            Emblem = true,
+            Animated = true,
+            Height = 92,
+        })
+        local speed = Vanta.State("Speed", 1.5)
+        Vanta.Row("Controls", 3, function(): ()
+            Vanta.Section("Toggles", { Text = "Toggles", Icon = "settings", Gap = 11 }, function(): ()
+                Vanta.Toggle("Sync", { Text = "Enable Sync", Default = true, Tooltip = "Keep both windows in sync" })
+                Vanta.Toggle("Hints", { Text = "Enable Hints" })
+                Vanta.Toggle("Snap", { Text = "Enable Snapping" })
+            end)
+
+            Vanta.Section("Sliders", { Text = "Sliders", Icon = "sliders", Gap = 11 }, function(): ()
+                Vanta.Slider("Speed", { Text = "Speed", Min = 0, Max = 3, Step = 0.1, Suffix = "x", State = speed })
+                Vanta.Slider("Scale", { Text = "Scale", Min = 0, Max = 32, Default = 16 })
+            end)
+
+            Vanta.Section("Dropdowns", { Text = "Dropdown", Icon = "chevron-down" }, function(): ()
+                Vanta.Spacer("Top", 4)
+                Vanta.Label("Method", { Text = "Method" })
+                Vanta.Dropdown("Mode", { Text = "Mode", Default = "Nearest", Items = { "Nearest", "First", "Last" } })
+                Vanta.Spacer("Bottom", 12)
+            end)
+        end, { Weights = { 32, 36, 28 }, Gap = 14 })
+        Vanta.Row("Fields", 4, function(): ()
+            Vanta.Section("Buttons", { Text = "Buttons", Icon = "mouse-pointer", Gap = 7 }, function(): ()
+                if Vanta.Button("Primary", { Text = "Primary", Icon = "play", Primary = true }).Clicked then
+                    Vanta.Notify({ Type = "Success", Title = "Ready", Description = "Your preview is running." })
+                end
+                if Vanta.Button("Secondary", { Text = "Secondary" }).Clicked then
+                    Vanta.State("Aux", false):Set(true)
+                end
+                if Vanta.Button("Reset", { Text = "Reset", Icon = "trash-2", Danger = true }).Clicked then
+                    speed:Set(1.5)
+                end
+            end)
+
+            Vanta.Section("Inputs", { Text = "Inputs", Icon = "type", Gap = 8 }, function(): ()
+                Vanta.Input("Name", { Text = "Name", Placeholder = "Enter text..." })
+                Vanta.Input("Amount", { Text = "Amount", Numeric = true, Default = 100, Min = 0 })
+                Vanta.Keybind("Key", { Text = "Keybind", Default = Enum.KeyCode.F })
+            end)
+
+            Vanta.Section("Selectors", { Text = "Selectors", Icon = "circle-dot", Gap = 16 }, function(): ()
+                for _, item in { "A", "B", "C" } do
+                    Vanta.Radio(item, { Text = "Option " .. item, State = Vanta.State("Choice", "A"), Value = item })
+                end
+            end)
+
+            Vanta.Section("Checks", { Text = "Checkboxes", Icon = "check-square", Gap = 16 }, function(): ()
+                for _, item in { "A", "B", "C" } do
+                    Vanta.Checkbox(item, { Text = "Option " .. item, Default = item == "B" })
+                end
+            end)
+        end, { Weights = { 26, 29, 21, 21 }, Gap = 14 })
+        Vanta.Row("Data", 4, function(): ()
+            Vanta.Section("Multi", { Text = "Multi-Select", Icon = "copy", PaddingY = 6 }, function(): ()
+                Vanta.Spacer("Top", 6)
+                Vanta.Dropdown("Layers", {
+                    Text = "Layers",
+                    Multi = true,
+                    Searchable = true,
+                    Default = { "A", "B", "C" },
+                    Items = {
+                        "A",
+                        "B",
+                        "C",
+                        "D",
+                    },
+                })
+                Vanta.Spacer("Bottom", 7)
+            end)
+
+            Vanta.Section("List", { Text = "List Box", Icon = "list", PaddingY = 6 }, function(): ()
+                Vanta.ListBox("Items", {
+                    Height = 64,
+                    Items = { "Option 1", "Option 2", "Option 3", "Option 4", "Option 5", "Option 6" },
+                    Default = "Option 2",
+                })
+            end)
+
+            Vanta.Section("Progress", { Text = "Progress", Icon = "bar-chart", PaddingY = 6 }, function(): ()
+                Vanta.Spacer("Top", 10)
+                Vanta.Progress("Load", { Value = math.round(speed:Get() / 3 * 100), Suffix = "%" })
+                Vanta.Spacer("Bottom", 9)
+            end)
+
+            Vanta.Section("Divider", { Text = "Separator", Icon = "minus", PaddingY = 6 }, function(): ()
+                Vanta.Spacer("Top", 22)
+                Vanta.Separator("Line")
+                Vanta.Spacer("Bottom", 21)
+            end)
+        end, { Weights = { 28, 24, 24, 20 }, Gap = 14 })
+        Vanta.Section("Tabs", { Text = "Tab System (Preview)", Icon = "folder", PaddingY = 9 }, function(): ()
+            Vanta.Segmented("Segments", {
+                Text = "Segments",
+                Items = { "Main", "Design", "Stats", "Settings" },
+                Icons = { "home", "feather", "bar-chart", "settings" },
+            })
+        end)
+    end
+
+    function Preview.Components(): ()
+        Vanta.Section("Shortcuts", { Text = "Shortcuts", Icon = "keyboard", Collapsible = true }, function(): ()
+            local enabled = Vanta.State("PreviewHints", true)
+            local key = Vanta.State("HintsKey", Enum.KeyCode.H)
+            local width = math.max(34, #key:Get().Name * 8 + 16)
+            Vanta.Row("Hints", 2, function(): ()
+                Vanta.Toggle("Enabled", {
+                    Text = "Enable Hints",
+                    State = enabled,
+                    Width = UDim.new(1, -width - 10),
+                    Height = 28,
+                })
+                Vanta.Keybind("Shortcut", { State = key, Toggle = enabled, Width = width })
+            end, { Gap = 10 })
+            if enabled:Get() then
+                Vanta.Description("Hint", "Press " .. key:Get().Name .. " to toggle hints. Click the key to change it.")
+            end
+        end)
+
+        Vanta.Row("Options", 2, function(): ()
+            Vanta.Section("Color", { Text = "Color Picker", Icon = "pipette" }, function(): ()
+                Vanta.ColorPicker("Tint", {
+                    Text = "Accent Color",
+                    State = Vanta.State("Accent", Color3.fromHex("EEEEF0")),
+                    Alpha = Vanta.State("Alpha", 1),
+                    Default = Color3.fromHex("EEEEF0"),
+                })
+                Vanta.RangeSlider("Range", { Text = "Range", Default = { 18, 74 } })
+            end)
+
+            Vanta.Section("States", { Text = "Status", Icon = "activity" }, function(): ()
+                Vanta.Status("Running", { Text = "Connected" })
+                Vanta.Badge("Beta", { Text = "Preview Build", Icon = "layers" })
+                Vanta.Spinner("Loader")
+            end)
+        end)
+
+        Vanta.Section("Danger", {
+            Text = "Danger Zone",
+            Icon = "alert-triangle",
+            Danger = true,
+            Collapsible = true,
+        }, function(): ()
+            local unlocked = Vanta.Toggle("Unlock", { Text = "Enable Reset" })
+            Vanta.Row("Actions", 2, function(): ()
+                local target = Vanta.Dropdown("Target", { Items = { "Speed", "Accent Color" }, Default = "Speed" })
+                local reset = Vanta.Button("Reset", {
+                    Text = "Reset Selection",
+                    Icon = "rotate-ccw",
+                    Disabled = not unlocked.Value,
+                })
+                if reset.Clicked then
+                    if target.Value == "Speed" then
+                        Vanta.State("Speed", 1.5):Set(1.5)
+                    else
+                        Vanta.State("Accent", Vanta.DefaultTheme.Accent):Set(Vanta.DefaultTheme.Accent)
+                    end
+                    Vanta.Notify({ Title = "Reset Complete", Description = target.Value, Icon = "rotate-ccw" })
+                end
+            end)
+        end)
+    end
+
+    function Preview.Content(): ()
+        Vanta.Section("Typography", { Text = "Typography", Icon = "type", Collapsible = true }, function(): ()
+            Vanta.Label("Text", { Text = "Plain Label" })
+            Vanta.Label("Rich", { Text = "<b>Vanta</b>  <i>Rich Text</i>", Rich = true })
+            Vanta.Description("Hint", "Resize the window or collapse this section to explore the layout.")
+            Vanta.Code("Example", 'Vanta.Button("Save", { Text = "Save" })')
+            Vanta.Spacer("Space", 5)
+            Vanta.Row("Images", 3, function(): ()
+                Vanta.Icon("Icon", { Icon = "feather", Height = 34 })
+                Vanta.Image("Image", { Icon = 6031094678, Height = 34 })
+                if Vanta.IconButton("Favorite", { Icon = "star", Tooltip = "Add to Favorites" }).Clicked then
+                    Vanta.Notify({ Title = "Added to Favorites" })
+                end
+            end)
+        end)
+
+        Vanta.Tree("Tree", { Text = "Data Table" }, function(): ()
+            Vanta.Table("Values", { { "Token", "Value" }, { "Window", "#0D0D0F" }, { "Section", "#141416" } })
+        end)
+
+        Vanta.Accordion("Details", {
+            {
+                Text = "Notes",
+                Body = function(): ()
+                    Vanta.Input("Notes", { Multiline = true, Placeholder = "Write a note..." })
+                end,
+            },
+            {
+                Text = "Scrollable List",
+                Body = function(): ()
+                    local search = Vanta.Search("Search", { Placeholder = "Filter Items" })
+                    Vanta.Scroll("Rows", { Height = 120 }, function(): ()
+                        for index = 1, 20 do
+                            local name = "Item " .. index
+                            if string.find(name:lower(), search.Value:lower(), 1, true) then
+                                Vanta.Label(name, { Text = name })
+                            end
+                        end
+                    end)
+                end,
+            },
+        })
+    end
+end
+--#endregion
+
+--#region Overlays
+do
+    function Preview.Menu(): ()
+        if Vanta.Button("Action", { Text = "Show Message" }).Clicked then
+            Vanta.Dialog({ Title = "Hello from Vanta" })
+        end
+        if Vanta.Button("Dismiss", { Text = "Close" }).Clicked then
+            Vanta.ClosePopup()
+        end
+    end
+
+    function Preview.Overlays(): ()
+        Vanta.MenuBar("Menu", { { Text = "File", Body = Preview.Menu }, { Text = "View", Body = Preview.Menu } })
+        Vanta.Section("Notifications", { Text = "Notifications", Icon = "bell" }, function(): ()
+            Vanta.Segmented("Corner", {
+                Text = "Notification Position",
+                State = Vanta.State("NotificationCorner", "BottomRight"),
+                Items = { "TopLeft", "TopRight", "BottomLeft", "BottomRight" },
+            })
+            Vanta.Row("Types", 4, function(): ()
+                for _, kind in { "Success", "Warning", "Error", "Information" } do
+                    if Vanta.Button(kind, { Text = kind }).Clicked then
+                        Vanta.Notify({ Type = kind, Title = kind, Description = "Example notification", Duration = 5 })
+                    end
+                end
+            end)
+        end)
+
+        Vanta.Section("Dialogs", { Text = "Popups and Modals", Icon = "panel-top" }, function(): ()
+            for index, name in { "Message", "Confirmation", "Single Input", "Multiple Inputs", "Custom Modal" } do
+                if Vanta.Button(name, { Text = name }).Clicked then
+                    Vanta.Dialog({
+                        Title = name,
+                        Description = if index == 2 then "Apply the current settings?" else nil,
+                        Fields = if index == 3
+                            then { { Text = "Name" } }
+                            elseif index == 4 then { { Text = "Name" }, { Text = "Notes" } }
+                            else nil,
+                        Buttons = if index == 1 then { "OK" } else { "Cancel", "Confirm" },
+                        Body = if index == 5
+                            then function(): ()
+                                Vanta.Toggle("Extra", { Text = "Enable Details" })
+                            end
+                            else nil,
+                        Submit = function(action: string, values: { string }): ()
+                            Vanta.Notify({ Title = action, Description = table.concat(values, " · ") })
+                        end,
+                    })
+                end
+            end
+            local result = Vanta.Button("Context", { Text = "Click or Right-Click for Menu", Icon = "menu" })
+            Vanta.ContextMenu(result, Preview.Menu)
+            if result.Clicked then
+                Vanta.Popup(result.Instance, { Body = Preview.Menu })
+            end
+        end)
+    end
+end
+--#endregion
+
+--#region Startup
+do
+    function Preview.Draw(): ()
+        local accent = Vanta.State("Accent", Color3.fromHex("EEEEF0"))
+        local animate = Vanta.State("Animate", true)
+        local auxiliary = Vanta.State("Aux", false)
+        Vanta.SetTheme({
+            Accent = accent:Get(),
+            Animate = animate:Get(),
+            NotificationPosition = Vanta.State("NotificationCorner", "BottomRight"):Get(),
+        })
+        Vanta.Window("Vanta", {
+            Title = "Vanta",
+            Subtitle = "v1.0",
+            Size = Vector2.new(1050, 760),
+            MinSize = Vector2.new(925, 390),
+            SidebarWidth = 178,
+            Effects = true,
+        }, function(): ()
+            Vanta.Tab("Home", { Text = "Main", Icon = "layers" }, function(): ()
+                Vanta.SubTab("General", { Text = "General", Icon = "settings" }, Preview.Home)
+                Vanta.SubTab("Components", { Text = "Components", Icon = "boxes" }, Preview.Components)
+                Vanta.SubTab("Layout", { Text = "Layout", Icon = "layout-grid" }, Preview.Content)
+                Vanta.SubTab("Overlays", { Text = "Overlays", Icon = "panels-top-left" }, Preview.Overlays)
+            end)
+
+            Vanta.Tab("Palette", { Text = "Palette", Icon = "palette" }, function(): ()
+                Vanta.Section("Theme", { Text = "Theme Colors", Icon = "pipette" }, function(): ()
+                    Vanta.ColorPicker("Accent", { Text = "Accent Color", State = accent, Default = Color3.fromHex("EEEEF0") })
+                    local tokens = { "DangerAccent", "Window", "Sidebar", "Section", "Input", "Border", "Text", "Secondary" }
+                    for _, token in tokens do
+                        local color = Vanta.ColorPicker(token, {
+                            Text = if token == "DangerAccent" then "Danger Accent" else token,
+                            Default = Vanta.DefaultTheme[token],
+                        })
+                        if color.Changed then
+                            Vanta.SetTheme({ [token] = color.Value })
+                        end
+                    end
+                end)
+            end)
+
+            Vanta.Tab("Icons", { Text = "Icons", Icon = "shapes", Lazy = true }, function(): ()
+                Vanta.Section("Library", { Text = "Lucide Icons", Icon = "grid" }, function(): ()
+                    local query = Vanta.Search("Name", { Placeholder = "Find an icon..." })
+                    local names = Vanta.IconNames(query.Value)
+                    Vanta.Label("Count", { Text = tostring(#names) .. " icons" })
+                    local page = Vanta.State("IconPage", 1)
+                    if query.Changed then
+                        page:Set(1)
+                    end
+                    local pages = math.max(1, math.ceil(#names / 48))
+                    Vanta.Row("Pager", 3, function(): ()
+                        if Vanta.Button("Back", { Text = "Previous", Disabled = page:Get() == 1 }).Clicked then
+                            page:Set(page:Get() - 1)
+                        end
+                        Vanta.Label("Page", { Text = string.format("%d / %d", page:Get(), pages), Align = Enum.TextXAlignment.Center })
+                        if Vanta.Button("Next", { Text = "Next", Disabled = page:Get() >= pages }).Clicked then
+                            page:Set(page:Get() + 1)
+                        end
+                    end)
+                    for row = 1, 6 do
+                        Vanta.Row("Row" .. row, 8, function(): ()
+                            for column = 1, 8 do
+                                local name = names[(page:Get() - 1) * 48 + (row - 1) * 8 + column]
+                                local clicked = name
+                                    and Vanta.IconButton(name, { Icon = name, Tooltip = name, Height = 52 }).Clicked
+
+                                if clicked then
+                                    Vanta.Notify({ Title = name, Description = Vanta.IconAsset(name) })
+                                end
+                            end
+                        end)
+                    end
+                end)
+            end)
+
+            Vanta.Tab("Motion", { Text = "Motion", Icon = "activity" }, function(): ()
+                Vanta.Section("Animation", { Text = "VisualTweens", Icon = "sparkles" }, function(): ()
+                    Vanta.Toggle("Motion", { Text = "Enable Animations", State = animate })
+                    local glow = Vanta.Slider("Glow", { Text = "Glow", Min = 0, Max = 0.4, Step = 0.01, Default = 0.18 })
+                    local hover = Vanta.Slider(
+                        "Hover",
+                        { Text = "Hover Duration", Min = 0.05, Max = 0.6, Step = 0.01, Default = 0.1, Suffix = " s" }
+                    )
+                    local blur = Vanta.Slider("Blur", { Text = "Scene Blur", Min = 0, Max = 32, Default = 0 })
+                    local sweep = Vanta.Slider(
+                        "Sweep",
+                        { Text = "Light Sweep", Min = 0.5, Max = 6, Step = 0.1, Default = 2.8, Suffix = " s" }
+                    )
+                    local tabs = Vanta.Slider(
+                        "TabTime",
+                        { Text = "Tab Transition", Min = 0.1, Max = 0.6, Step = 0.01, Default = 0.26, Suffix = " s" }
+                    )
+                    local window = Vanta.Slider(
+                        "Visibility",
+                        { Text = "Show / Hide", Min = 0.1, Max = 0.8, Step = 0.01, Default = 0.34, Suffix = " s" }
+                    )
+                    Vanta.SetTheme({
+                        Glow = glow.Value,
+                        Hover = hover.Value,
+                        Blur = blur.Value,
+                        Sweep = sweep.Value,
+                        Tab = tabs.Value,
+                        Collapse = tabs.Value,
+                        Opening = window.Value,
+                        Closing = window.Value * 0.8,
+                    })
+                    if Vanta.Button("Test", { Text = "Test Animation", Primary = true, Icon = "play" }).Clicked then
+                        Vanta.Notify({ Title = "VisualTweens", Description = "Preview notification", Type = "Success" })
+                    end
+                end)
+            end)
+
+            Vanta.Tab("Windows", { Text = "Windows", Icon = "panels-top-left" }, function(): ()
+                Vanta.Section("Inspector", { Text = "Inspector", Icon = "panel-right" }, function(): ()
+                    Vanta.Toggle("Window", { Text = "Enable Second Window", State = auxiliary })
+                    Vanta.Slider("Speed", {
+                        Text = "Shared Speed",
+                        Min = 0,
+                        Max = 3,
+                        Step = 0.1,
+                        Suffix = "x",
+                        State = Vanta.State("Speed", 1.5),
+                    })
+                    Vanta.Description("Hint", "Press F8 to toggle the Inspector. Drag either window by its title bar.")
+                end)
+            end)
+
+            Vanta.Tab("Settings", { Text = "Settings", Icon = "settings" }, function(): ()
+                Vanta.Section("Appearance", { Text = "Appearance", Icon = "palette" }, function(): ()
+                    Vanta.Toggle("Motion", { Text = "Enable Animations", State = animate })
+                    Vanta.ColorPicker("Accent", { Text = "Accent Color", State = accent, Default = Color3.fromHex("EEEEF0") })
+                    Vanta.Toggle("Window", { Text = "Enable Second Window", State = auxiliary })
+                    Vanta.Style({ Accent = Color3.fromHex("65C98A") }, function(): ()
+                        Vanta.Progress("Local", { Value = 72, Suffix = "%" })
+                    end)
+                    Vanta.Button("Locked", { Text = "Disabled", Disabled = true })
+                    Vanta.Description("Shortcuts", "Right Shift toggles Vanta. Press Ctrl+K to search.")
+                end)
+            end)
+        end)
+
+        Vanta.Window("Inspector", { State = auxiliary, Sidebar = false, Key = Enum.KeyCode.F8, Position = Vector2.new(55, 65) }, function(): ()
+            Vanta.Section("Shared", { Text = "Shared State" }, function(): ()
+                Vanta.Slider("Speed", { Text = "Speed", State = Vanta.State("Speed", 1.5), Min = 0, Max = 3, Step = 0.1 })
+            end)
+        end)
+    end
+
+    Vanta.Start(Preview.Draw)
+end
+--#endregion
