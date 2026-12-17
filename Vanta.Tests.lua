@@ -206,4 +206,68 @@ do
 end
 --#endregion
 
+--#region Window Layout
+do
+    local open = Vanta.State("WindowOpen", true)
+    local header = true
+    local logo: string | boolean = "star"
+    local function draw(): ()
+        Vanta.Window("Layout", {
+            State = open,
+            Title = "Vanta",
+            Subtitle = "A Long Game Name With Several Words",
+            SidebarWidth = 136,
+            Header = header,
+            Logo = logo,
+        }, function(): ()
+            Vanta.Watermark("Nested", {})
+            Vanta.Section("List", { Scroll = "Vertical", ScrollHeight = 70 }, function(): ()
+                Vanta.Label("Wrapped", { Text = string.rep("Example ", 20), Wrap = true, Width = 120 })
+            end)
+            Vanta.Section("Gallery", { Scroll = "Horizontal", Height = 66, ItemWidth = 130, Collapsible = false }, function(): ()
+                for i = 1, 5 do
+                    Vanta.Label(tostring(i), {})
+                end
+            end)
+        end)
+    end
+
+    Vanta.Style({ Animate = false }, function(): ()
+        local screen = Vanta.Start(draw, { Manual = true, Name = "VantaLayoutTests" })
+        Vanta.Step()
+        Vanta.Step()
+        local title = assert(screen:FindFirstChild("Title", true))
+        local subtitle = assert(title:FindFirstChild("Subtitle")) :: TextLabel
+        assert(subtitle.TextFits and subtitle.AbsoluteSize.Y > 17)
+        local list = assert(screen:FindFirstChild("Section:List", true))
+        local gallery = assert(screen:FindFirstChild("Section:Gallery", true))
+        assert(list:FindFirstChild("Reveal") and not gallery:FindFirstChild("Reveal"))
+        assert(title:FindFirstChild("Divider"))
+        local vertical = assert(list:FindFirstChild("ScrollBody", true)) :: ScrollingFrame
+        local horizontal = assert(gallery:FindFirstChild("ScrollBody")) :: ScrollingFrame
+        assert(vertical.ScrollingDirection == Enum.ScrollingDirection.Y and vertical.Size.Y.Offset == 70)
+        assert(horizontal.ScrollingDirection == Enum.ScrollingDirection.X and horizontal.Size.Y.Offset == 66)
+        logo = false
+        Vanta.Step()
+        assert(not title:FindFirstChild("Logo") and title:FindFirstChild("Name"))
+        header = false
+        Vanta.Step()
+        assert(not title.Parent)
+        local mark = assert(screen:FindFirstChild("Watermark:Nested", true))
+        open:Set(false)
+        Vanta.Step()
+        assert(mark:IsDescendantOf(screen))
+        screen.Enabled = false
+        Vanta.Step()
+        local hud = assert(mark:FindFirstAncestorOfClass("ScreenGui")) :: ScreenGui
+        assert(hud ~= screen and hud.Enabled)
+        screen.Enabled = true
+        Vanta.Step()
+        assert(mark:IsDescendantOf(screen) and not hud.Parent)
+        Vanta.Shutdown()
+        assert(not mark.Parent)
+    end)
+end
+--#endregion
+
 return true

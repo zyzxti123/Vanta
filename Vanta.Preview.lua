@@ -176,7 +176,11 @@ do
 
     function Preview.Content(): ()
         Vanta.Section("Typography", { Text = "Typography", Icon = "type", Collapsible = true }, function(): ()
-            Vanta.Label("Text", { Text = "Plain Label" })
+            Vanta.Label("Text", {
+                Text = "A label can wrap onto multiple lines and grow with its text.",
+                Width = 260,
+                Wrap = true,
+            })
             Vanta.Label("Rich", { Text = "<b>Vanta</b>  <i>Rich Text</i>", Rich = true })
             Vanta.Description("Hint", "Resize the window or collapse this section to explore the layout.")
             Vanta.Code("Example", 'Vanta.Button("Save", { Text = "Save" })')
@@ -186,6 +190,36 @@ do
                 Vanta.Image("Image", { Icon = 6031094678, Height = 34 })
                 if Vanta.IconButton("Favorite", { Icon = "star", Tooltip = "Add to Favorites" }).Clicked then
                     Vanta.Notify({ Title = "Added to Favorites" })
+                end
+            end)
+        end)
+
+        Vanta.Row("ScrollExamples", 2, function(): ()
+            Vanta.Section("List", {
+                Text = "Vertical Scroll",
+                Icon = "list",
+                Scroll = "Vertical",
+                ScrollHeight = 114,
+                Collapsible = true,
+            }, function(): ()
+                for index = 1, 8 do
+                    Vanta.Toggle(tostring(index), { Text = `Enable Option {index}` })
+                end
+            end)
+
+            Vanta.Section("Gallery", {
+                Text = "Horizontal Scroll",
+                Icon = "gallery-horizontal",
+                Scroll = "Horizontal",
+                ItemWidth = 100,
+                ScrollHeight = 114,
+                Collapsible = true,
+            }, function(): ()
+                for _, icon in { "moon", "sun", "cloud", "snowflake", "wind", "star" } do
+                    Vanta.Stack(icon, { Gap = 7 }, function(): ()
+                        Vanta.Icon("Symbol", { Icon = icon, Height = 44 })
+                        Vanta.Label("Name", { Text = icon, Align = Enum.TextXAlignment.Center })
+                    end)
                 end
             end)
         end)

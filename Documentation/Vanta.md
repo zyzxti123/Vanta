@@ -1,6 +1,6 @@
 # Vanta
 
-Vanta is a client-side immediate-mode UI for Roblox. The entire library, default theme and Lucide atlas map live in `Vanta.lua`. No HTTP, executor, plugin or server script is needed at runtime.
+Vanta is a client-side immediate-mode UI for Roblox. The entire library, default theme and Lucide atlas map live in `Dependencies/Library/Vanta.lua`. No HTTP, executor, plugin or server script is needed at runtime.
 
 ## Run in Studio
 
@@ -56,6 +56,8 @@ The configuration section creates, loads, overwrites and deletes named profiles,
 - `Vanta.Config.Save(name)` creates a profile. Pass true as the second argument to overwrite an existing one. `Load(name)`, `Delete(name)`, `Refresh()`, `SetAutoload(name?)` and `Import(json)` return a success flag and optional error message. Omit the name to clear autoload. `Export()` returns JSON. Read `Names` and `Autoload` after refreshing.
 - Window accepts `Font` and `BoldFont` as Enum.Font or Font values. A custom Font uses the same family for headings by default. The watermark accepts Title, Game, Icon, Font, Position, Margin and Visible. Set FPS, Ping, Session or Clock to false to hide individual fields. Use TopLeft, TopRight, BottomLeft or BottomRight for Position.
 
+Declare a watermark directly inside the Start callback to show it from the first frame, even when a window starts closed. A watermark declared inside a window remains visible after closing or minimizing that window. Disabling the main ScreenGui moves visible watermarks to a separate ScreenGui until the main screen returns. Use Visible = false to hide a watermark.
+
 ## Custom images
 
 Register each graphic once outside the draw callback. After Start, the cache uses the selected game folder. Registration can yield on the first download. Use an existing local image with Path or a trusted HTTPS PNG with Url. The download limit is 8 MB.
@@ -88,9 +90,19 @@ Functions use `(id, options, body)` for scopes and `(id, options)` for leaf widg
 | Tab, SubTab | Text, Icon, Disabled, Order, Tooltip. Group adds a sidebar heading. Declare tabs in a window and sub-tabs inside a tab. Set Lazy = true to skip the body on inactive pages. Lazy contents only appear in search while mounted. Use either direct content or a set of pages at each level. |
 | Stack, Scroll | Vertical list, optionally horizontal with Columns. Gap, Padding, Horizontal and Vertical use pixel spacing and Roblox alignment enums. Scroll uses an independent canvas with Height defaulting to 140. |
 | Row(id, count, body, options?) | Equal-width columns by default. Pass { Weights = { 2, 1 }, Gap = 14 } for a two-to-one split. Provide one positive weight per column. PaddingY overrides vertical padding. Set a child's Width to a pixel count or UDim to override. Height accepts pixels or UDim. A scale needs a bounded parent. |
-| Section, Tree | Text, Icon, Description, Open, State, Padding and Gap. Use Collapsible on sections. Tree always collapses. |
+| Section, Tree | Text, Icon, Description, Open, State, Padding and Gap. Sections start expanded and collapsible. Set Collapsible = false for a fixed section or Open = false to start collapsed. Trees always support collapsing. |
 | Accordion(id, entries) | Each entry has Text, optional Id and Body. Opens one entry at a time. |
-| Banner | Text supports rich text. Description, Color, Icon, Height, Effects, Animated, Body and Columns customize art and optional actions. Emblem = true draws the built-in metallic tile. Animated controls the moving gradient on the Path2D wave. |
+| Banner | Text supports rich text. Description, Color, Icon, Height, Effects, Animated, Body and Columns customize art and optional actions. Emblem = true draws the built-in metallic tile. Animated = false freezes the wave and gradient. |
+
+Sidebar titles and subtitles wrap automatically. Use `WrapHeader = false` for one line per field. The default header shows the Vanta mark and a divider. Set Logo to an asset or Lucide name, Logo = false for text only, Title = false without a subtitle for the mark alone, or Header = false to remove the whole block. HeaderDivider = false hides the divider. With Effects = true, four soft ripples pulse at different speeds behind the sidebar controls. WaveCount accepts 1–4. Animated = false freezes the rings.
+
+Sections grow with their content by default. To scroll the body beneath a fixed header, set `Scroll = "Vertical"` or `Scroll = "Horizontal"`. ScrollHeight sets the body height in pixels and defaults to 150. Horizontal items use ItemWidth (160 by default) unless a child declares Width. Standalone Scroll accepts `Direction = "Horizontal"` and ItemWidth.
+
+```luau
+Vanta.Section("Notes", { Scroll = "Vertical", ScrollHeight = 120, Collapsible = false }, function(): ()
+    Vanta.Label("Details", { Text = description, Wrap = true })
+end)
+```
 
 ## Widget reference
 
@@ -98,7 +110,7 @@ Common options include Text for display or search, Disabled, Tooltip, Width, Hei
 
 | Function | Values and options |
 | --- | --- |
-| Label | Text, Rich, Bold, Wrap, Align, Size, Font, Color |
+| Label | Text, Rich, Bold, Wrap, Align, Size, Font, Color. Wrap = true grows the label vertically unless Height is explicit. |
 | Description(id, text), Code(id, text) | Wrapped help or monospace text |
 | Separator(id), Spacer(id, height), Spinner(id) | Divider, empty pixels or loading indicator |
 | Image, Icon | Icon accepts a Lucide name, numeric asset ID or Roblox content URI. Optional Color and Height. |

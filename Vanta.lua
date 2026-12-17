@@ -858,6 +858,7 @@ do
             node.Object.Parent = parent.Object
             node.Data.Mounted = true
         end
+        node.Data.Backdrop = parent.Props and parent.Props.BackgroundColor3 or parent.Data and parent.Data.Backdrop
         node.Data.Danger = Theme.Danger
         if node.Data.ActivatedAt then
             DrawClick(node)
@@ -938,22 +939,61 @@ do
         return Render.Node(node, "Gradient", "UIGradient", { Color = node.Data.Gradient, Rotation = _angle or 90 })
     end
 
+    local function Luminance(color: Color3): number
+        return color.R ^ 2.2 * 0.213 + color.G ^ 2.2 * 0.715 + color.B ^ 2.2 * 0.072
+    end
+
+    function Render.Ink(parent: Node, color: Color3): Color3
+        local data = parent.Data
+        if not data then
+            return color
+        end
+
+        local background = parent.Props.BackgroundColor3 or data.Backdrop or Theme.Window
+        if data.Ink == color and data.InkBase == background then
+            return data.Readable
+        end
+
+        local a, b = Luminance(color), Luminance(background)
+        local contrast = (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
+        data.Ink, data.InkBase = color, background
+        local strength = if color == Theme.Secondary then 0.6 else 0.8
+        data.Readable = if contrast >= 3 then color else color:Lerp(if b < 0.18 then White else Black, strength)
+        return data.Readable
+    end
+
     function Render.Text(parent: Node, name: string, text: string, pos: UDim2, size: UDim2, _style: Options?): Node
         local style: Options = _style or {}
         local font = style.Font or (if style.Bold then Theme.Bold else Theme.Font)
         local face = Utilities.FontFace(font)
-        return Render.Node(parent, name, "TextLabel", {
-            Position = pos,
-            Size = size,
+        local label = Render.Node(parent, name, "TextLabel", {
+            Position = if style.AutoPosition then nil else pos,
+            Size = if style.Measure then nil else size,
             Text = text,
-            TextColor3 = style.Color or Theme.Text,
+            TextColor3 = Render.Ink(parent, style.Color or Theme.Text),
             FontFace = face,
             TextSize = style.Size or Theme.TextSize,
             TextXAlignment = style.Align or Enum.TextXAlignment.Left,
-            TextTruncate = style.Truncate or Enum.TextTruncate.AtEnd,
+            TextTruncate = style.Truncate or (if style.Wrap then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd),
             RichText = style.Rich == true,
             TextWrapped = style.Wrap == true,
         })
+        if style.Measure then
+            -- TextBounds only includes lines that fit. Measure with spare height when the metrics change.
+            local data = label.Data
+            local width = size.X.Offset
+            local textSize = style.Size or Theme.TextSize
+            local changed = data.Width ~= width or data.Text ~= text or data.Face ~= face or data.Size ~= textSize
+            if changed or not label.Object.TextFits then
+                data.Width, data.Text, data.Face, data.Size = width, text, face, textSize
+                Render.Set(label, "Size", Offset(width, 2048))
+                local height = math.max(size.Y.Offset, math.ceil(label.Object.TextBounds.Y) + 2)
+                Render.Set(label, "Size", Offset(width, height))
+            end
+        elseif label.Data.Width then
+            label.Data.Width = nil
+        end
+        return label
     end
 
     function Render.Image(parent: Node, name: string, icon: any, pos: UDim2, size: UDim2, _color: Color3?): Node
@@ -965,7 +1005,7 @@ do
             Position = pos,
             Size = size,
             ScaleType = Enum.ScaleType.Fit,
-            ImageColor3 = _color or Theme.Text,
+            ImageColor3 = if not _color or _color == Theme.Text then Render.Ink(parent, Theme.Text) else _color,
         })
     end
 
@@ -973,7 +1013,7 @@ do
         local color = if options.Disabled then Theme.Secondary else _color or Theme.Text
         local size = Theme.IconSize
         if options.Icon then
-            Render.Image(node, "Icon", options.Icon, Rect(0, left, 0.5, -size / 2), Offset(size, size), color)
+            Render.Image(node, "Icon", options.Icon, Rect(0, left, 0.5, -size / 2), Offset(size, size), Render.Ink(node, color))
             left += size + 8
         end
         Render.Text(
@@ -1184,11 +1224,18 @@ SOFTWARE.
             then Theme.Border:Lerp(Theme.Accent, if options.Side then 0.11 else 0.44)
             elseif options.Flat then nil
             else Theme.Border
+        if options.Side then
+            surface.Data.CustomTransparency = true
+            local fade = if _selected then 0 elseif node.Data.Pressed then 0.12 elseif node.Data.Hover then 0.3 else 0.84
+            Render.Set(surface, "BackgroundTransparency", Theme.Transparency + (1 - Theme.Transparency) * fade, duration)
+        end
         Render.Paint(surface, color:Lerp(White, amount), Theme.Radius, border, duration)
         if _selected and not options.Side then
             Render.Node(surface, "Gradient", "UIGradient", { Color = Glass, Rotation = 90 })
+        elseif options.Side then
+            Render.Gradient(surface, White, if _selected then Color3.new(0.86, 0.86, 0.88) else White, 18)
         else
-            Render.Gradient(surface, White, Color3.new(0.78, 0.78, 0.8), if options.Side then 18 else 90)
+            Render.Gradient(surface, White, Color3.new(0.78, 0.78, 0.8), 90)
         end
         VisualTweens.Highlight(surface, _selected == true and not options.Side, Theme.Radius)
     end
@@ -1225,12 +1272,15 @@ do
         Render.Node(node, "Layout", "UIListLayout", {
             SortOrder = Enum.SortOrder.LayoutOrder,
             Padding = UDim.new(0, gap),
-            FillDirection = if options.Columns then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
+            FillDirection = if options.Columns or options.Direction == "Horizontal"
+                then Enum.FillDirection.Horizontal
+                else Enum.FillDirection.Vertical,
             HorizontalAlignment = options.Horizontal or Enum.HorizontalAlignment.Left,
             VerticalAlignment = options.Vertical or Enum.VerticalAlignment.Top,
         })
         node.Data.Order = 0
         node.Data.Columns = options.Columns
+        node.Data.ItemWidth = if options.Direction == "Horizontal" then options.ItemWidth or 160 else nil
         node.Data.Weights = options.Weights
         node.Data.Gap = gap
     end
@@ -1284,7 +1334,7 @@ do
             end
             share = data.Weights[data.Order] / total
         end
-        local width = options.Width or UDim.new(share, -data.Gap * (count - 1) * share)
+        local width = options.Width or data.ItemWidth or UDim.new(share, -data.Gap * (count - 1) * share)
         if type(width) == "number" then
             width = UDim.new(0, width)
         end
@@ -1319,14 +1369,17 @@ do
 
     function Vanta.Scroll(id: string, options: Options, body: Body): ()
         local node = Render.Item(id, "Scroll", options, 140, "ScrollingFrame")
-        Render.Scroll(node)
+        Render.Scroll(node, options.Direction == "Horizontal")
         Render.Layout(node, options)
         Render.Scope(node, body)
     end
 
     function Vanta.Label(id: string, options: Options): Result
-        local node = Render.Item(id, "Label", options, 20)
-        Render.Text(node, "Text", options.Text or id, Offset(0, 0), Full, options)
+        local auto = options.Wrap and not options.Height
+        local node = Render.Item(id, "Label", options, if auto then 0 else 20)
+        local size = if auto then Rect(1, 0, 0, options.Size or Theme.TextSize) else Full
+        local label = Render.Text(node, "Text", options.Text or id, Offset(0, 0), size, options)
+        Render.Set(label, "AutomaticSize", if auto then Enum.AutomaticSize.Y else Enum.AutomaticSize.None)
         return Utilities.Result(node)
     end
 
@@ -1338,7 +1391,15 @@ do
     end
 
     function Render.Panel(id: string, options: Options, body: Body, tree: boolean): ()
-        local node = Render.Item(id, if tree then "Tree" else "Section", options, 0)
+        local scrolling = options.Scroll
+        local collapsible = tree or options.Collapsible ~= false
+        local horizontal = scrolling == "Horizontal"
+        local layout = options
+        if scrolling and options.Height then
+            layout = table.clone(options)
+            layout.Height = nil
+        end
+        local node = Render.Item(id, if tree then "Tree" else "Section", layout, 0)
         if not tree then
             Render.Paint(node, Theme.Section, Theme.Radius + 4, Theme.Border:Lerp(White, 0.1))
             Render.Edge(node, 22)
@@ -1357,15 +1418,15 @@ do
                 Disabled = options.Disabled,
             },
             if tree then 3 else 15,
-            if tree or options.Collapsible then 26 else 6
+            if collapsible then 26 else 6
         )
         if not tree then
             Render.Paint(header, Theme.Section:Lerp(White, 0.008), Theme.Radius + 4)
             Render.Gradient(header, White, Color3.new(0.82, 0.82, 0.84))
             Render.Paint(Render.Box(header, "Line", Rect(0, 0, 1, -1), Rect(1, 0, 0, 1)), Theme.Border, 0)
         end
-        local collapsible = tree or options.Collapsible
         local open = not collapsible or expanded:Get()
+        Render.Set(header, "Interactable", collapsible and not options.Disabled)
         local reveal = 1
         local container = node
         if collapsible then
@@ -1383,13 +1444,25 @@ do
                 Visible = open or reveal > 0,
             })
         end
-        local content = Render.Node(container, "Content", "Frame", {
-            Size = Rect(1, 0, 0, 0),
-            AutomaticSize = Enum.AutomaticSize.Y,
+        local bodyHeight = if scrolling then options.ScrollHeight or options.Height or 150 else 0
+        local class = if scrolling then "ScrollingFrame" else "Frame"
+        -- Preserve state paths when an existing section gains the default reveal wrapper.
+        local scope = if tree or options.Collapsible then container else node
+        local content = Render.Node(scope, if scrolling then "ScrollBody" else "Content", class, {
+            Size = Rect(1, 0, 0, bodyHeight),
+            AutomaticSize = if scrolling then Enum.AutomaticSize.None else Enum.AutomaticSize.Y,
             LayoutOrder = 1,
             Visible = true,
         })
+        if content.Object.Parent ~= container.Object then
+            content.Object.Parent = container.Object
+        end
+        if scrolling then
+            Render.Scroll(content, horizontal)
+        end
         Render.Layout(content, {
+            Direction = if horizontal then "Horizontal" else "Vertical",
+            ItemWidth = options.ItemWidth,
             Padding = options.Padding or (if tree then 6 else Theme.Padding),
             PaddingY = options.PaddingY,
             Gap = options.Gap,
@@ -1544,10 +1617,20 @@ do
         return Utilities.Result(node)
     end
 
+    local WaveLayers = {
+        { Width = 22, Strength = 0.12 },
+        { Width = 11, Strength = 0.25 },
+        { Width = 5, Strength = 0.46 },
+        { Width = 1, Strength = 1 },
+    }
+
     function Vanta.Banner(id: string, options: Options): ()
         local node = Render.Item(id, "Banner", options, if options.Body then 116 else 100)
-        Render.Paint(node, options.Color or Theme.Input, Theme.Radius + 4, Theme.Border:Lerp(White, 0.22))
-        Render.Gradient(node, Color3.new(0.52, 0.52, 0.54), Color3.new(0.62, 0.62, 0.66), 20)
+        local base = options.Color or Theme.Input
+        local background = base:Lerp(Black, 0.42)
+        local light = Theme.Accent
+        Render.Paint(node, base, Theme.Radius + 4, Theme.Border:Lerp(light, 0.22))
+        Render.Gradient(node, Color3.new(0.52, 0.52, 0.52), Color3.new(0.64, 0.64, 0.64), 20)
         Render.Set(node, "ClipsDescendants", true)
         if options.BackgroundImage then
             local image = Render.Image(node, "Artwork", options.BackgroundImage, Offset(0, 0), Full, White)
@@ -1568,24 +1651,39 @@ do
                     NumberSequenceKeypoint.new(1, 0.45),
                 }),
             })
-            for index, thickness in { 32, 24, 16, 10, 6, 3, 1 } do
-                local wave = Render.Node(waves, "Wave" .. index, "Path2D", {
-                    Thickness = thickness,
+            local animated = options.Animated ~= false and Theme.Animate and Theme.Sweep > 0
+            local visible = not Interface.Page or Interface.Page.Object.Visible
+            local phase = if animated then (Execution.FrameTime - Execution.Started) * math.pi / Theme.Sweep else 0
+            local curve
+            if waves.Data.Phase == nil or (visible and waves.Data.Phase ~= phase) then
+                waves.Data.Phase = phase
+                local crest = 0.70 + math.sin(phase) * 0.075
+                local lift = 0.54 + math.sin(phase * 2) * 0.09
+                curve = {
+                    points(Rect(0.23, 0, 1.03, 0), Offset(0, 0), Rect(0.23, 0, 0, 0)),
+                    points(Rect(crest, 0, lift, 0), Rect(-0.11, 0, 0, 0), Rect(0.1, 0, 0, 0)),
+                    points(Rect(1.02, 0, 1.12, 0), Rect(-0.14, 0, -0.05, 0), Offset(0, 0)),
+                }
+            end
+            -- Path2D has no opacity property. Composite the halo over the actual artwork.
+            for index, layer in WaveLayers do
+                local host = waves
+                if layer.Width > 1 then
+                    host = Render.Box(waves, "Bloom" .. index, Offset(0, 0), Full, "CanvasGroup")
+                    Render.Set(host, "GroupTransparency", 1 - math.clamp(Theme.Glow * layer.Strength, 0, 1))
+                end
+                local wave = Render.Node(host, "Wave" .. index, "Path2D", {
+                    Thickness = layer.Width,
                     Visible = true,
-                    Color3 = Theme.Window:Lerp(Theme.Accent, if index == 7 then 1 else 0.009 * index ^ 2),
-                    ZIndex = 1,
+                    Color3 = light,
+                    ZIndex = if layer.Width == 1 then 2 else 1,
                 })
-                if not wave.Data.Ready then
-                    wave.Object:SetControlPoints({
-                        points(Rect(0.23, 0, 1.03, 0), Offset(0, 0), Rect(0.23, 0, 0, 0)),
-                        points(Rect(0.70, 0, 0.54, 0), Rect(-0.11, 0, 0, 0), Rect(0.1, 0, 0, 0)),
-                        points(Rect(1.02, 0, 1.12, 0), Rect(-0.14, 0, -0.05, 0), Offset(0, 0)),
-                    })
-                    wave.Data.Ready = true
+                if curve then
+                    wave.Object:SetControlPoints(curve)
                 end
             end
             local shine = Render.Box(node, "Shine", Rect(0, 0, 0.58, 0), Rect(1, 0, 0.42, 0))
-            Render.Paint(shine, Theme.Accent, 0)
+            Render.Paint(shine, light, 0)
             local gradient = Render.Node(shine, "Fade", "UIGradient", {
                 Rotation = 90,
                 Transparency = NumberSequence.new({
@@ -1594,7 +1692,6 @@ do
                     NumberSequenceKeypoint.new(1, 0.72),
                 }),
             })
-            local animated = options.Animated == true and Theme.Animate
             if gradient.Data.Animated ~= animated then
                 gradient.Data.Animated = animated
                 if gradient.Tweens.Light then
@@ -1617,32 +1714,36 @@ do
             local tile = Render.Box(node, "Emblem", Rect(1, -142, 0, 16), Offset(78, 78))
             Render.Set(tile, "Rotation", 19)
             Render.Set(tile, "ZIndex", 3)
-            Render.Paint(tile, Theme.Accent, 8, Theme.Accent)
-            Render.Node(tile, "Halo", "UIStroke", { Thickness = 5, Color = Theme.Accent, Transparency = 0.92 })
+            Render.Paint(tile, Theme.Accent, 8, light)
+            Render.Node(tile, "Halo", "UIStroke", { Thickness = 5, Color = light, Transparency = 0.92 })
             Render.Node(tile, "Metal", "UIGradient", {
                 Rotation = 47,
                 Color = ColorSequence.new({
                     ColorSequenceKeypoint.new(0, White),
-                    ColorSequenceKeypoint.new(0.34, Color3.fromHex("90959D")),
-                    ColorSequenceKeypoint.new(0.72, Color3.fromHex("343941")),
-                    ColorSequenceKeypoint.new(1, Color3.fromHex("898D97")),
+                    ColorSequenceKeypoint.new(0.34, Color3.fromHex("979797")),
+                    ColorSequenceKeypoint.new(0.72, Color3.fromHex("393939")),
+                    ColorSequenceKeypoint.new(1, Color3.fromHex("909090")),
                 }),
             })
             local cutout = Render.Box(tile, "Center", Offset(27, 27), Offset(24, 24))
-            Render.Paint(cutout, Theme.Window, 1, Theme.Secondary)
+            Render.Paint(cutout, background:Lerp(Black, 0.35), 1, light)
         elseif options.Icon then
             local logo = Render.Image(node, "Art", options.Icon, Rect(1, -100, 0.5, -34), Offset(68, 68))
             Render.Set(logo, "Rotation", 18)
             Render.Set(logo, "ZIndex", 3)
         end
-        Render.Text(node, "Title", options.Text or id, Offset(19, 13), Rect(1, -108, 0, 30), { Size = 29, Rich = true })
+        Render.Text(node, "Title", options.Text or id, Offset(19, 13), Rect(1, -108, 0, 30), {
+            Size = 29,
+            Rich = true,
+            Color = Theme.Text,
+        })
         Render.Text(
             node,
             "Subtitle",
             options.Description or "",
             Offset(20, 49),
             Rect(1, -109, 0, 22),
-            { Size = 17, Color = Theme.Secondary:Lerp(White, 0.37) }
+            { Size = 17, Color = Theme.Secondary:Lerp(Theme.Text, 0.37) }
         )
         if options.Body then
             local actions = Render.Box(node, "Actions", Offset(20, 73), Rect(1, -140, 0, 32))
@@ -1912,13 +2013,13 @@ do
     end
 
     local function ControlAccent(color: Color3): Color3
-        -- Keep dark accent colors distinguishable from the charcoal controls.
-        local brightness = color.R * 0.213 + color.G * 0.715 + color.B * 0.072
-        if brightness >= 0.5 then
+        -- Lift value without diluting saturated hues.
+        local peak = math.max(color.R, color.G, color.B)
+        if peak >= 0.58 then
             return color
         end
-
-        return color:Lerp(White, (0.5 - brightness) / (1 - brightness))
+        local hue, saturation = color:ToHSV()
+        return Color3.fromHSV(hue, saturation, 0.58)
     end
 
     function Render.Switch(id: string, options: Options, kind: string): Result
@@ -1942,21 +2043,23 @@ do
             Offset(if toggle then 35 else 18, 18)
         )
         local accent = ControlAccent(Theme.Accent)
-        Render.Gradient(box, White, Color3.new(0.73, 0.73, 0.77))
+        Render.Gradient(box, White, Color3.new(0.76, 0.76, 0.76))
         if toggle then
             local press = VisualTweens.Press(node)
             local goal = if selected then 1 else 0
             local travel = VisualTweens.Transition(box.Data, goal, Theme.Toggle, goal)
             local stretch = 3 * press + 8 * travel * (1 - travel)
             local hover = VisualTweens.Transition(node.Data, if node.Data.Hover then 1 else 0, Theme.Hover, 0)
-            local track = Theme.Input:Lerp(Theme.Border, hover):Lerp(accent, travel * (0.39 + 0.04 * hover))
-            Render.Paint(box, track, 10, Theme.Border:Lerp(accent, travel * 0.42))
+            local _, saturation = accent:ToHSV()
+            local tint = 0.39 + saturation * 0.36 + 0.04 * hover
+            local track = Theme.Input:Lerp(Theme.Border, hover):Lerp(accent, travel * tint)
+            Render.Paint(box, track, 10, Theme.Border:Lerp(accent, travel * (0.42 + saturation * 0.55)))
 
             local knob = Render.Node(box, "Knob", "Frame", {
                 Position = Offset(2 + (17 - stretch) * travel, 2),
                 Size = Offset(14 + stretch, 14),
             })
-            local onColor = Theme.Text:Lerp(accent, 0.18):Lerp(Theme.Secondary, 0.09)
+            local onColor = White:Lerp(Black, 0.07)
             Render.Paint(knob, Theme.Secondary:Lerp(onColor, travel), 8)
             Render.Node(knob, "Shadow", "UIStroke", { Color = Black, Transparency = 0.72 })
             return Utilities.Result(node, value)
@@ -2058,7 +2161,7 @@ do
         local accent = if progress then color else ControlAccent(color)
         Render.Paint(fill, accent, 4)
         if not progress then
-            Render.Gradient(fill, Color3.new(0.72, 0.72, 0.76), White, 0)
+            Render.Gradient(fill, Color3.new(0.74, 0.74, 0.74), White, 0)
             local handles: { number } = if range then { a, b } else { b }
             for index, t in handles do
                 local handle = Render.Node(track, "Handle" .. index, "Frame", {
@@ -2114,9 +2217,9 @@ do
         local field = Render.Node(node, "Field", "TextBox", {
             Position = Offset(left, 2),
             Size = Rect(1, -left - (if options.Numeric then 26 else 8), 1, -4),
-            TextColor3 = Theme.Text,
+            TextColor3 = Render.Ink(node, Theme.Text),
             PlaceholderText = options.Placeholder or "",
-            PlaceholderColor3 = Theme.Secondary,
+            PlaceholderColor3 = Render.Ink(node, Theme.Secondary),
             TextSize = Theme.TextSize,
             FontFace = Utilities.FontFace(Theme.Font),
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -2494,13 +2597,14 @@ do
             Disabled = options.Disabled,
             Tooltip = options.Tooltip,
         }, selectTab, selected)
+        local compact = not sub and window.Compact
         Render.Caption(button, {
             Text = options.Text or id,
             Icon = options.Icon,
             Disabled = options.Disabled,
             Bold = options.Bold ~= false,
-            Size = if sub then Theme.TextSize else Theme.TextSize + 1,
-        }, if sub then 14 else 19, 5, if selected then Theme.Text else Theme.Text:Lerp(Theme.Secondary, 0.33))
+            Size = if compact then Theme.TextSize - 1 elseif sub then Theme.TextSize else Theme.TextSize + 1,
+        }, if compact then 9 elseif sub then 14 else 19, 5, if selected then Theme.Text else Theme.Text:Lerp(Theme.Secondary, 0.33))
         if selected and not sub then
             window.SelectedButton = button
         end
@@ -2556,10 +2660,31 @@ do
         Render.Set(track, "ClipsDescendants", true)
         Render.Set(track, "Interactable", false)
         Render.Set(track, "ZIndex", 4)
-        local mark = Render.Node(track, "Mark", "Frame", { Size = Offset(3, 33) })
+        local mark = Render.Node(track, "Mark", "Frame", {})
         local moving = mark.Data.Tab ~= nil and mark.Data.Tab ~= tab
         mark.Data.Tab = tab
-        Render.Set(mark, "Position", Offset(delta.X, delta.Y + 4), if moving then Theme.Tab else nil)
+        local target = delta.Y + 4
+        if moving then
+            mark.Data.Start = Execution.FrameTime
+            mark.Data.From = mark.Object.Position.Y.Offset
+            mark.Data.Length = mark.Object.Size.Y.Offset
+        end
+
+        local y, length = target, 33
+        if mark.Data.Start and Theme.Animate and Theme.Tab > 0 then
+            local t = math.min(1, (Execution.FrameTime - mark.Data.Start) / Theme.Tab)
+            local ease = t * t * (3 - 2 * t)
+            local stretch = math.min(26, math.abs(target - mark.Data.From) * 0.3) * math.sin(math.pi * t) ^ 2
+            length += (mark.Data.Length - 33) * (1 - ease) + stretch
+            y = mark.Data.From + (target - mark.Data.From) * ease - stretch / 2
+            if t == 1 then
+                mark.Data.Start = nil
+            end
+        else
+            mark.Data.Start = nil
+        end
+        Render.Set(mark, "Position", Offset(delta.X, y))
+        Render.Set(mark, "Size", Offset(3, length))
         local accent = if button.Data.Danger then Theme.DangerAccent else Theme.Accent
         Render.Paint(mark, Theme.Secondary:Lerp(accent, 0.72), 3)
         Render.Node(mark, "Glow", "UIStroke", { Color = accent, Thickness = 3, Transparency = 1 - Theme.Glow * 0.6 })
@@ -2571,6 +2696,189 @@ do
         local button = Render.Box(bar, icon, Rect(1, x, 0, 10), Offset(28, 28), "TextButton")
         Render.Action(button, { Flat = true, Color = Theme.Window }, callback)
         Render.Image(button, "Icon", icon, Offset(6, 6), Offset(16, 16))
+    end
+
+    function Render.Header(bar: Node, id: string, options: Options, width: number, expansion: number): number
+        if options.Header == false then
+            return 0
+        end
+
+        local sidebar = width > 0
+        local available = if sidebar then width else 150
+        local compact = available < 160
+        local wrap = sidebar and options.WrapHeader ~= false
+        local inset = if compact then 12 else 18
+        local logo = options.Logo
+        if logo == nil then
+            logo = if options.Icon == nil then VantaLogo else options.Icon
+        end
+
+        local name = if options.Title == nil then id else options.Title
+        local subtitle = options.Subtitle
+        local hasTitle = type(name) == "string" and name ~= ""
+        local hasSubtitle = type(subtitle) == "string" and subtitle ~= ""
+        if not logo and not hasTitle and not hasSubtitle then
+            return 0
+        end
+
+        local size = if not sidebar or compact then 30 else 36
+        local stacked = wrap and compact and logo and hasTitle and hasSubtitle
+        local left = if logo then inset + size + 8 else inset
+        local textWidth = math.max(1, available - left - 8)
+        local header = Render.Node(bar, "Title", "Frame", { ClipsDescendants = true })
+        local titleHeight, subtitleHeight = 0, 0
+        local title, detail
+        if hasTitle then
+            title = Render.Text(header, "Name", name, Offset(left, 0), Offset(textWidth, 22), {
+                Size = if compact then 18 else 20,
+                AutoPosition = true,
+                Measure = wrap,
+                Bold = true,
+                Wrap = wrap,
+            })
+            titleHeight = math.max(22, title.Object.AbsoluteSize.Y)
+        end
+        if hasSubtitle then
+            local x = if stacked then inset else left
+            detail = Render.Text(header, "Subtitle", subtitle, Offset(x, 0), Offset(math.max(1, available - x - 8), 17), {
+                Color = Theme.Secondary,
+                Size = 14,
+                Wrap = wrap,
+                AutoPosition = true,
+                Measure = wrap,
+            })
+            subtitleHeight = math.max(17, detail.Object.AbsoluteSize.Y)
+        end
+
+        local gap = if stacked then 5 else 0
+        local topRow = if stacked then math.max(size, titleHeight) + gap else titleHeight
+        local textHeight = topRow + subtitleHeight
+        local fullHeight = if sidebar then math.max(66, textHeight + 26) else 48
+        local height = 48 + math.round((fullHeight - 48) * expansion)
+        local top = math.max(0, math.floor((height - textHeight) / 2))
+        Render.Set(header, "Size", Offset(available, height))
+        if sidebar and options.HeaderDivider ~= false and expansion > 0 then
+            local divider = Render.Box(header, "Divider", Rect(0, inset, 1, -1), Rect(1, -2 * inset, 0, 1))
+            Render.Paint(divider, Theme.Border:Lerp(Theme.Accent, 0.06), 0)
+            Render.Gradient(divider, White, Color3.new(0.52, 0.52, 0.55), 0)
+        end
+        if logo then
+            local x = if hasTitle or hasSubtitle then inset else math.floor((available - size) / 2)
+            local y = if stacked then top + (topRow - gap - size) / 2 else (height - size) / 2
+            Render.Image(header, "Logo", logo, Offset(x, math.floor(y)), Offset(size, size), options.LogoColor or White)
+        end
+        if title then
+            Render.Set(title, "Position", Offset(left, top + math.floor((topRow - gap - titleHeight) / 2)))
+        end
+        if detail then
+            Render.Set(detail, "Position", Offset(if stacked then inset else left, top + topRow))
+        end
+        return fullHeight
+    end
+
+    local RippleLight = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0.1),
+        NumberSequenceKeypoint.new(0.18, 0.66),
+        NumberSequenceKeypoint.new(0.42, 0.94),
+        NumberSequenceKeypoint.new(0.68, 0.78),
+        NumberSequenceKeypoint.new(0.9, 0.15),
+        NumberSequenceKeypoint.new(1, 0.44),
+    })
+
+    local function RippleCurve(age: number, phase: number, tilt: number, depth: number): { Path2DControlPoint }
+        local points = table.create(13)
+        local rotation = CFrame.Angles(0, 0, tilt)
+        local wobble = 0.048 + 0.034 * (1 - age) ^ 2
+        local positions = table.create(12)
+        for index = 1, 12 do
+            local angle = (index - 1) * math.pi / 6
+            local radius = 1 + wobble * (math.sin(3 * angle + phase) + 0.25 * math.sin(5 * angle - phase))
+            local x = radius * math.cos(angle)
+            local y = depth * radius * math.sin(angle)
+            positions[index] = rotation * Vector3.new(x, y, 0)
+        end
+
+        -- Match the tangents at the seam so the moving highlight never catches a corner.
+        for index = 1, 12 do
+            local point = positions[index]
+            local tangent = (positions[index % 12 + 1] - positions[(index + 10) % 12 + 1]) / 6
+            points[index] = Path2DControlPoint.new(
+                UDim2.fromScale(0.5 + point.X * 0.44, 0.5 + point.Y * 0.44 / depth),
+                UDim2.fromScale(-tangent.X * 0.44, -tangent.Y * 0.44 / depth),
+                UDim2.fromScale(tangent.X * 0.44, tangent.Y * 0.44 / depth)
+            )
+        end
+        points[13] = points[1]
+        return points
+    end
+
+    local SidebarMask = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.13, 0.55),
+        NumberSequenceKeypoint.new(0.52, 0.24),
+        NumberSequenceKeypoint.new(0.71, 0),
+        NumberSequenceKeypoint.new(0.9, 0.12),
+        NumberSequenceKeypoint.new(1, 1),
+    })
+
+    function Render.SidebarWaves(side: Node, options: Options, height: number, header: number): ()
+        local room = height - header - (if options.Search == false then 0 else 44)
+        if room < 42 then
+            return
+        end
+
+        local sweep = Render.Box(side, "Sweep", Offset(0, header), Rect(1, 0, 0, room), "CanvasGroup")
+        Render.Set(sweep, "ZIndex", 0)
+        Render.Set(sweep, "Interactable", false)
+        Render.Node(sweep, "Fade", "UIGradient", { Rotation = 90, Transparency = SidebarMask })
+        local animated = Theme.Animate and options.Animated ~= false and Theme.Sweep > 0
+        local data = sweep.Data
+        local dt = math.min(0.1, Execution.FrameTime - (data.Last or Execution.FrameTime))
+        data.Last = Execution.FrameTime
+        local period = math.max(2, Theme.Sweep * 1.8)
+        data.Time = (data.Time or 0) + (if animated then dt / period else 0)
+        local count = math.clamp(math.floor(options.WaveCount or 4), 1, 4)
+        local width = math.max(1, side.Object.AbsoluteSize.X)
+        for strand = 1, count do
+            local offset = (strand - 0.5) / count
+            local speed = if strand % 2 == 0 then 1.16 + 0.04 * strand else 0.83 + 0.05 * strand
+            local phase = data.Time * speed + offset
+            local age = phase % 1
+            local spin = phase * math.pi
+            local direction = if strand % 2 == 0 then -1 else 1
+            local tilt = direction * (0.12 + 0.16 * math.sin(spin * 0.71))
+            local centerX = 0.5 + 0.14 * math.sin(spin * 0.87 + strand)
+            local centerY = 0.5 + (offset - 0.5) * 0.55 + 0.09 * math.cos(spin * 0.58)
+            local radius = 0.19 + 0.93 * age
+            local depth = math.clamp(room / width * (0.39 + 0.055 * math.sin(spin)), 0.46, 1.95)
+            local diameter = width * radius * 2
+            -- Keep the render target fixed while the curve expands inside it.
+            local layer = Render.Box(sweep, "Wave" .. strand, Offset(0, 0), UDim2.fromScale(1, 1), "CanvasGroup")
+            local ring = Render.Box(layer, "Ring", UDim2.fromScale(centerX, centerY), Offset(diameter, diameter * depth))
+            Render.Set(ring, "AnchorPoint", Vector2.new(0.5, 0.5))
+            local strength = math.sin(math.pi * age) ^ 1.3
+            Render.Set(layer, "GroupTransparency", 1 - strength * 0.74)
+            Render.Node(layer, "Light", "UIGradient", {
+                Rotation = 78 + 48 * math.sin(spin * direction + strand * 0.85),
+                Transparency = RippleLight,
+            })
+            local curve
+            if layer.Data.Time ~= data.Time or layer.Data.Depth ~= depth or layer.Data.Count ~= count then
+                layer.Data.Time, layer.Data.Depth, layer.Data.Count = data.Time, depth, count
+                curve = RippleCurve(age, spin * 1.4 - strand * 0.78, tilt, depth)
+            end
+            for index, weight in { 7, 3, 1 } do
+                local arc = Render.Node(ring, "Arc" .. index, "Path2D", {
+                    Thickness = weight,
+                    Visible = true,
+                    Color3 = if index == 3 then Theme.Accent else Theme.Sidebar:Lerp(Theme.Accent, Theme.Glow * index * 0.32),
+                    ZIndex = index,
+                })
+                if curve then
+                    arc.Object:SetControlPoints(curve)
+                end
+            end
+        end
     end
 
     function Render.Window(id: string, options: Options, body: Body): ()
@@ -2669,54 +2977,26 @@ do
         local sidebar = options.Sidebar ~= false
         local width = if sidebar then options.SidebarWidth or 148 else 0
         local bar = Render.Box(shell, "Bar", Offset(0, 0), Rect(1, 0, 0, 48))
+        local headerHeight = Render.Header(bar, id, options, width, expansion)
+        window.Compact = sidebar and width < 160
         Render.Paint(Render.Box(bar, "Line", Offset(width, 47), Rect(1, -width, 0, 1)), Theme.Border, 0)
         if sidebar then
             local side = Render.Box(shell, "Sidebar", Offset(0, 0), Rect(0, width, 1, 0))
             window.Sidebar = side
             Render.Paint(side, Theme.Sidebar, 11)
             if options.Effects and expansion > 0 then
-                local sweep = Render.Box(side, "Sweep", Offset(0, window.Size.Y - 208), Offset(width, 150), "CanvasGroup")
-                Render.Set(sweep, "ZIndex", 0)
-                local light = Render.Node(sweep, "Fade", "UIGradient", {
-                    Rotation = 35,
-                    Transparency = NumberSequence.new({
-                        NumberSequenceKeypoint.new(0, 1),
-                        NumberSequenceKeypoint.new(0.28, 0.94),
-                        NumberSequenceKeypoint.new(0.45, 0.55),
-                        NumberSequenceKeypoint.new(0.52, 0),
-                        NumberSequenceKeypoint.new(0.6, 0.62),
-                        NumberSequenceKeypoint.new(0.82, 0.95),
-                        NumberSequenceKeypoint.new(1, 1),
-                    }),
-                })
-                VisualTweens.Sweep(light, Vector2.new(0.26, 0.18), Theme.Sweep)
-                for index, weight in { 32, 21, 13, 7, 3, 1 } do
-                    local arc = Render.Node(sweep, "Arc" .. index, "Path2D", {
-                        Thickness = weight,
-                        Visible = true,
-                        Color3 = if index == 6
-                            then Theme.Accent
-                            else Theme.Sidebar:Lerp(Theme.Accent, index ^ 2 * Theme.Glow * 0.057),
-                    })
-                    if not arc.Data.Ready then
-                        arc.Object:SetControlPoints({
-                            Path2DControlPoint.new(Offset(5, 0), Offset(0, 0), Offset(24, 88)),
-                            Path2DControlPoint.new(Rect(1, 0, 1, 0), Offset(-80, -14), Offset(0, 0)),
-                        })
-                        arc.Data.Ready = true
-                    end
-                end
+                Render.SidebarWaves(side, options, window.Size.Y, headerHeight)
             end
             Render.Paint(Render.Box(side, "Line", Rect(1, -1, 0, 0), Rect(0, 1, 1, 0)), Theme.Border, 0)
             window.Side = Render.Box(
                 side,
                 "Tabs",
-                Offset(0, 66),
-                Rect(1, 0, 0, window.Size.Y - (if options.Search == false then 66 else 113)),
+                Offset(0, headerHeight),
+                Rect(1, 0, 0, math.max(0, window.Size.Y - headerHeight - (if options.Search == false then 0 else 47))),
                 "ScrollingFrame"
             )
             Render.Scroll(window.Side)
-            Render.Layout(window.Side, { Padding = 12, Gap = 7 })
+            Render.Layout(window.Side, { Padding = if window.Compact then 8 else 12, Gap = 7 })
             window.Search = nil
             if options.Search ~= false and expansion > 0 then
                 local search = Render.Box(side, "Search", Offset(10, window.Size.Y - 40), Offset(width - 20, 30), "TextButton")
@@ -2726,11 +3006,11 @@ do
                 end)
                 local compact = width < 165
                 local caption = {
-                    Icon = "search",
+                    Icon = if width >= 148 then "search" else nil,
                     Text = if compact then "Search" else "Search...",
                     Size = if compact then 13 else Theme.TextSize,
                 }
-                Render.Caption(search, caption, if compact then 5 else 8, 52, Theme.Secondary)
+                Render.Caption(search, caption, if compact then 5 else 8, 49, Theme.Secondary)
                 local key = Render.Box(search, "Shortcut", Rect(1, -47, 0.5, -10), Offset(42, 20))
                 Render.Paint(key, Theme.Border, 4)
                 Render.Text(key, "Hint", "Ctrl K", Offset(0, 0), Full, { Size = 13, Align = Enum.TextXAlignment.Center })
@@ -2740,40 +3020,8 @@ do
             window.Search = nil
         end
         Render.Set(bar, "ZIndex", 3)
-        Render.Set(bar, "Active", true)
-        local titleWidth = if sidebar then width else 150
-        local extra = if sidebar then math.round(24 * expansion) else 0
-        local title = Render.Box(bar, "Title", Offset(0, 0), Offset(titleWidth, 48 + extra))
-        local inset = if sidebar and width >= 160 then 22 else 13
-        local logoSize = 30 + math.round(extra / 3)
-        local labelLeft = inset + logoSize + 10
-        local labelWidth = titleWidth - labelLeft - 8
-        Render.Image(
-            title,
-            "Logo",
-            options.Logo or VantaLogo,
-            Rect(0, inset, 0.5, -logoSize / 2),
-            Offset(logoSize, logoSize),
-            if options.Logo then Theme.Text else White
-        )
-        Render.Text(
-            title,
-            "Name",
-            options.Title or id,
-            Rect(0, labelLeft, 0.5, if options.Subtitle then -20 else -12),
-            Offset(labelWidth, 24),
-            { Size = 20, Bold = true }
-        )
-        if options.Subtitle then
-            Render.Text(
-                title,
-                "Subtitle",
-                options.Subtitle,
-                Rect(0, labelLeft, 0.5, 3),
-                Offset(labelWidth, 17),
-                { Color = Theme.Secondary, Size = 14 }
-            )
-        end
+        Render.Set(bar, "Active", headerHeight > 0 or not sidebar)
+
         Render.Drag(bar, function(origin: Vector2): (Vector2) -> ()
             return function(cursor: Vector2): ()
                 window.Position = Utilities.Clamp(point + cursor - origin, size)
@@ -2786,7 +3034,7 @@ do
             window.Open:Set(false)
         end)
         if expansion > 0 or not window.Mini then
-            local left = if sidebar then width + 12 else 150
+            local left = if sidebar then width + 12 elseif headerHeight == 0 then 12 else 150
             window.Top = Render.Box(bar, "SubTabs", Offset(left, 6), Rect(1, -left - 90, 0, 37), "ScrollingFrame")
             Render.Scroll(window.Top, true)
             Render.Layout(window.Top, { Columns = 1, Padding = 2, Gap = 13 })
@@ -3246,18 +3494,60 @@ do
 end
 --#endregion
 
+--#region Screen Host
+do
+    function Utilities.MountScreen(screen: ScreenGui, _parent: Instance?): ()
+        if _parent then
+            screen.Parent = _parent
+            return
+        end
+
+        local environment = Files.Api
+        local syn = environment.syn
+        local protectgui = environment.protectgui or (syn and syn.protect_gui)
+        local gethui = environment.gethui
+
+        local hasHost = type(gethui) == "function" or type(protectgui) == "function"
+        if hasHost or type(environment.getgenv) == "function" then
+            if type(protectgui) == "function" then
+                protectgui(screen)
+            end
+
+            local host = if type(gethui) == "function" then gethui() else nil
+            screen.Parent = host or game:GetService("CoreGui")
+            return
+        end
+
+        screen.Parent = Services.Players.LocalPlayer:WaitForChild("PlayerGui")
+    end
+end
+--#endregion
+
 --#region Watermark
 do
     local function Duration(seconds: number): string
         return string.format("%02d:%02d:%02d", math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60)
     end
 
-    function Vanta.Watermark(id: string, options: Options): ()
-        if options.Visible == false then
-            return
-        end
-
+    local function DrawWatermark(id: string, options: Options): ()
         local node = Render.Node(Interface.Root, "Watermark:" .. id, "Frame", { ZIndex = 90000, Interactable = false })
+        local host = Interface.Root.Object
+        if not Execution.Screen.Enabled then
+            if not Execution.WatermarkScreen then
+                local screen = Instance.new("ScreenGui")
+                screen.Name = Execution.Screen.Name .. "Watermarks"
+                screen.DisplayOrder = Execution.Screen.DisplayOrder
+                screen.IgnoreGuiInset = Execution.Screen.IgnoreGuiInset
+                screen.ResetOnSpawn = false
+                screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+                Utilities.MountScreen(screen, Execution.Parent)
+                Execution.WatermarkScreen = screen
+            end
+            host = Execution.WatermarkScreen
+        end
+        if node.Object.Parent ~= host then
+            node.Object.Parent = host
+        end
         local data = node.Data
         local now = Execution.FrameTime
         local elapsed = math.floor(now - Execution.Started)
@@ -3290,15 +3580,53 @@ do
         Render.Set(node, "Position", Rect(x, if right then -margin else margin, y, if bottom then -margin else margin))
         Render.Paint(node, Theme.Section, 9, Theme.Border:Lerp(Theme.Accent, 0.18))
         Render.Gradient(node, White, Color3.new(0.7, 0.7, 0.74), 80)
-        Render.Image(node, "Logo", options.Icon or VantaLogo, Offset(11, 8), Offset(18, 18), Theme.Accent)
+        Render.Image(node, "Logo", options.Icon or VantaLogo, Offset(11, 8), Offset(18, 18), Render.Ink(node, Theme.Accent))
         local text = Render.Text(node, "Label", data.Text, Offset(38, 0), Rect(1, -50, 1, 0), {
             Size = 14,
             Font = options.Font,
             Truncate = Enum.TextTruncate.None,
         })
-        local available = math.max(0, Interface.Root.Object.AbsoluteSize.X - margin * 2)
+        local available = math.max(0, host.AbsoluteSize.X - margin * 2)
         Render.Set(node, "Size", Offset(math.min(available, text.Object.TextBounds.X + 51), 34))
         Render.Set(node, "ClipsDescendants", true)
+    end
+
+    function Vanta.Watermark(id: string, options: Options): ()
+        if options.Visible == false then
+            Execution.Watermarks[id] = nil
+            return
+        end
+
+        local entry = Execution.Watermarks[id] or {}
+        entry.Owner = Interface.Window
+        entry.Options = options
+        entry.Frame = Execution.Frame
+        entry.Theme = Theme
+        Execution.Watermarks[id] = entry
+        DrawWatermark(id, options)
+    end
+
+    function Render.Watermarks(): ()
+        -- A closed window skips its body. Keep its last declared watermark alive until it returns.
+        for id, entry in Execution.Watermarks do
+            if entry.Frame == Execution.Frame then
+                continue
+            end
+
+            local owner = entry.Owner
+            if owner and owner.Node.Frame == Execution.Frame and (not owner.WasVisible or owner.Mini) then
+                local previous = Theme
+                Theme = entry.Theme
+                DrawWatermark(id, entry.Options)
+                Theme = previous
+            else
+                Execution.Watermarks[id] = nil
+            end
+        end
+        if Execution.WatermarkScreen and (Execution.Screen.Enabled or not next(Execution.Watermarks)) then
+            Execution.WatermarkScreen:Destroy()
+            Execution.WatermarkScreen = nil
+        end
     end
 end
 --#endregion
@@ -3589,6 +3917,9 @@ do
         end
         Execution.Frame += 1
         Render.Clean()
+        if Execution.WatermarkScreen then
+            Execution.WatermarkScreen:Destroy()
+        end
         Execution.Screen:Destroy()
         table.clear(Execution)
         table.clear(Interface)
@@ -3619,6 +3950,7 @@ do
         end
 
         UpdateBlur()
+        Render.Watermarks()
 
         local previous = Theme
         local overlay = Execution.Popup or Interface.Tooltip
@@ -3635,30 +3967,7 @@ do
         Render.Clean()
     end
 
-    local function MountScreen(screen: ScreenGui, _parent: Instance?): ()
-        if _parent then
-            screen.Parent = _parent
-            return
-        end
 
-        local environment = Files.Api
-        local syn = environment.syn
-        local protectgui = environment.protectgui or (syn and syn.protect_gui)
-        local gethui = environment.gethui
-
-        local hasHost = type(gethui) == "function" or type(protectgui) == "function"
-        if hasHost or type(environment.getgenv) == "function" then
-            if type(protectgui) == "function" then
-                protectgui(screen)
-            end
-
-            local host = if type(gethui) == "function" then gethui() else nil
-            screen.Parent = host or game:GetService("CoreGui")
-            return
-        end
-
-        screen.Parent = Services.Players.LocalPlayer:WaitForChild("PlayerGui")
-    end
 
     function Vanta.Start(draw: Body, _options: Options?): ScreenGui
         Vanta.Shutdown()
@@ -3675,9 +3984,11 @@ do
         screen.DisplayOrder = options.DisplayOrder or 30
         screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
         screen.IgnoreGuiInset = options.IgnoreGuiInset ~= false
-        MountScreen(screen, options.Parent)
+        Utilities.MountScreen(screen, options.Parent)
 
         Execution.Screen = screen
+        Execution.Parent = options.Parent
+        Execution.Watermarks = {}
         Execution.Draw = draw
         Execution.Frame, Execution.Serial, Execution.Z = 0, 0, 0
         Execution.Shortcuts = {}
