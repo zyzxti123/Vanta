@@ -5,6 +5,7 @@ local Services = {
     Run = game:GetService("RunService"),
     Tween = game:GetService("TweenService"),
     Players = game:GetService("Players"),
+    Http = game:GetService("HttpService"),
 }
 
 type Options = { [string]: any }
@@ -422,6 +423,9 @@ local Utilities = {}
 local Render = {}
 local VisualTweens = {}
 local Popup = {}
+local Files = {}
+local Config = {}
+Vanta.Config = Config
 
 type Notification = {
     Id: number,
@@ -438,6 +442,7 @@ type Notification = {
 local Notifications: { Notification } = {}
 local Nodes: { [string]: Node } = {}
 local States: Options = {}
+local StateIds: { [any]: string } = setmetatable({}, { __mode = "k" }) :: any
 
 local Offset = UDim2.fromOffset
 local Rect = UDim2.new
@@ -450,6 +455,29 @@ local Key = Enum.KeyCode
 
 --#region Theme
 do
+    local Faces: { [Enum.Font]: Font } = {}
+
+    function Utilities.FontFace(font: Font | Enum.Font): Font
+        if typeof(font) == "Font" then
+            return font
+        end
+
+        if not Faces[font] then
+            Faces[font] = Font.fromEnum(font)
+        end
+        return Faces[font]
+    end
+
+    local MediumFaces: { [Font]: Font } = {}
+
+    function Utilities.MediumFace(font: Font | Enum.Font): Font
+        local face = Utilities.FontFace(font)
+        if not MediumFaces[face] then
+            MediumFaces[face] = Font.new(face.Family, Enum.FontWeight.Medium, face.Style)
+        end
+        return MediumFaces[face]
+    end
+
     local Hex = Color3.fromHex
     Vanta.DefaultTheme = table.freeze({
         Window = Hex("0D0D0F"),
@@ -531,6 +559,105 @@ do
 end
 --#endregion
 
+--#region File Utilities
+do
+    local Environment: Options = getfenv()
+    Files.Api = Environment
+    Files.Persistent = false
+
+    function Utilities.Try(callback: Body): (boolean, string?)
+        local ok, err = pcall(function(): boolean
+            callback()
+            return true
+        end)
+        return ok, if ok then nil else tostring(err)
+    end
+    Files.Root = "Z-Ware/" .. tostring(game.GameId)
+    Files.Profiles = "/Configs/Vanta"
+    Files.Memory = {} :: { [string]: string? }
+
+    function Files.Valid(name: string): boolean
+        return type(name) == "string" and #name <= 64 and name:match("^[%w_%-][%w_ %-]*$") ~= nil
+            and name:sub(-1) ~= " "
+    end
+
+    function Files.Ensure(folder: string): ()
+        local path = ""
+        for part in folder:gmatch("[^/]+") do
+            path = if path == "" then part else path .. "/" .. part
+            if not Environment.isfolder(path) then
+                Environment.makefolder(path)
+            end
+        end
+    end
+
+    function Files.Read(name: string): string?
+        local path = Files.Root .. Files.Profiles .. "/" .. name
+        if not Files.Persistent then
+            return Files.Memory[path]
+        end
+
+        return if Environment.isfile(path) then Environment.readfile(path) else nil
+    end
+
+    function Files.Write(name: string, content: string?): ()
+        local folder = Files.Root .. Files.Profiles
+        local path = folder .. "/" .. name
+        if not Files.Persistent then
+            Files.Memory[path] = content
+            return
+        end
+
+        Files.Ensure(folder)
+        if content then
+            Environment.writefile(path, content)
+        elseif Environment.isfile(path) then
+            Environment.delfile(path)
+        end
+    end
+end
+--#endregion
+
+--#region Custom Assets
+do
+    type Asset = { Uri: string?, Fallback: string | number }
+    local Assets: { [string]: Asset } = {}
+
+    function Vanta.RegisterAsset(name: string, options: Options): (boolean, string?)
+        assert(Files.Valid(name), "Invalid asset name")
+        local api = Files.Api
+        local resolve = api.getcustomasset or api.getsynasset
+        local asset: Asset = { Fallback = options.Fallback or "image" }
+        Assets[name] = asset
+        if type(resolve) ~= "function" then
+            return false, "Local assets unavailable"
+        end
+
+        local ok, err = Utilities.Try(function(): ()
+            local folder = Files.Root .. "/Cache/Vanta"
+            local path = options.Path or folder .. "/" .. name .. ".png"
+            if not options.Path and (options.Refresh or not api.isfile(path)) then
+                local url = options.Url
+                assert(type(url) == "string" and url:match("^https://"), "Expected an HTTPS PNG URL")
+                local data = (game :: any):HttpGet(url)
+                assert(#data <= 8388608 and data:sub(1, 8) == "\137PNG\r\n\26\n", "Invalid PNG or larger than 8 MB")
+                Files.Ensure(folder)
+                api.writefile(path, data)
+            end
+            local uri = resolve(path)
+            assert(type(uri) == "string" and uri ~= "", "Asset registration failed")
+            asset.Uri = uri
+        end)
+        return ok, if ok then nil else tostring(err)
+    end
+
+    function Utilities.Asset(name: string): string | number
+        local asset = Assets[name:sub(2)]
+        return if asset then asset.Uri or asset.Fallback else "image"
+    end
+end
+--#endregion
+
 --#region Icon Lookup
 do
     local IconNames: { string } = {}
@@ -543,6 +670,9 @@ do
 
     local LastQuery = ""
     local Matches = IconNames
+    type Tile = { Uri: string, Origin: Vector2 }
+    local Tiles: { [string]: Tile } = {}
+    local TileSize = Vector2.new(48, 48)
 
     function Vanta.IconNames(_query: string?): { string }
         local query = string.lower(_query or "")
@@ -565,9 +695,20 @@ do
 
     function Vanta.IconAsset(name: string | number): (string, Vector2, Vector2)
         local id = tostring(name)
+        if id:sub(1, 1) == "@" then
+            id = tostring(Utilities.Asset(id))
+        end
+        local cached = Tiles[id]
+        if cached then
+            return cached.Uri, cached.Origin, TileSize
+        end
+
         local tile = Icons[id:gsub("^lucide%-", ""):lower()]
         if tile then
-            return "rbxassetid://" .. tile[1], Vector2.new(tile[2], tile[3]), Vector2.new(48, 48)
+            local uri = "rbxassetid://" .. tile[1]
+            local origin = Vector2.new(tile[2], tile[3])
+            Tiles[id] = { Uri = uri, Origin = origin }
+            return uri, origin, TileSize
         end
 
         return if tonumber(id) then "rbxassetid://" .. id else id, Vector2.zero, Vector2.zero
@@ -607,6 +748,7 @@ do
             end,
         }
         States[id] = state
+        StateIds[state] = id
         return state
     end
 
@@ -680,8 +822,12 @@ do
         local path = parent.Path .. "/" .. name
         local node = Nodes[path]
         if node then
-            assert(node.Frame ~= Execution.Frame, "Duplicate Vanta ID " .. path)
-            assert(node.Object.ClassName == class, "Changed class at " .. path)
+            if node.Frame == Execution.Frame then
+                error(`Duplicate Vanta ID {path}`)
+            end
+            if node.Object.ClassName ~= class then
+                error(`Changed class at {path}`)
+            end
             node.Frame = Execution.Frame
         else
             local object = Instance.new(class) :: any
@@ -795,7 +941,7 @@ do
     function Render.Text(parent: Node, name: string, text: string, pos: UDim2, size: UDim2, _style: Options?): Node
         local style: Options = _style or {}
         local font = style.Font or (if style.Bold then Theme.Bold else Theme.Font)
-        local face = if typeof(font) == "Font" then font else Font.fromEnum(font)
+        local face = Utilities.FontFace(font)
         return Render.Node(parent, name, "TextLabel", {
             Position = pos,
             Size = size,
@@ -804,7 +950,7 @@ do
             FontFace = face,
             TextSize = style.Size or Theme.TextSize,
             TextXAlignment = style.Align or Enum.TextXAlignment.Left,
-            TextTruncate = Enum.TextTruncate.AtEnd,
+            TextTruncate = style.Truncate or Enum.TextTruncate.AtEnd,
             RichText = style.Rich == true,
             TextWrapped = style.Wrap == true,
         })
@@ -1151,6 +1297,7 @@ do
         })
         node.Data.Disabled = options.Disabled
         node.Data.Owner = Interface.Window
+        node.Data.Kind = kind
         Render.Index(node, options)
         if options.Tooltip or _class == "TextButton" then
             Render.Track(node, options)
@@ -1402,6 +1549,12 @@ do
         Render.Paint(node, options.Color or Theme.Input, Theme.Radius + 4, Theme.Border:Lerp(White, 0.22))
         Render.Gradient(node, Color3.new(0.52, 0.52, 0.54), Color3.new(0.62, 0.62, 0.66), 20)
         Render.Set(node, "ClipsDescendants", true)
+        if options.BackgroundImage then
+            local image = Render.Image(node, "Artwork", options.BackgroundImage, Offset(0, 0), Full, White)
+            Render.Set(image, "ScaleType", Enum.ScaleType.Crop)
+            Render.Set(image, "ImageTransparency", options.ImageTransparency or 0.35)
+            Render.Node(image, "Corner", "UICorner", { CornerRadius = UDim.new(0, Theme.Radius + 4) })
+        end
         if options.Effects ~= false then
             local points = Path2DControlPoint.new
             local waves = Render.Box(node, "Waves", Offset(0, 0), Full, "CanvasGroup")
@@ -1500,14 +1653,262 @@ do
 end
 --#endregion
 
+--#region Configuration
+do
+    function Utilities.Round(value: number, options: Options): number
+        local start = options.Min or 0
+        local step = options.Step or 1
+        assert(step > 0, "Step must be positive")
+        return math.clamp(
+            start + math.round((value - start) / step) * step,
+            options.Min or -math.huge,
+            options.Max or math.huge
+        )
+    end
+
+    local Keys: { [string]: Enum.KeyCode } = {}
+    for _, key in Enum.KeyCode:GetEnumItems() do
+        Keys[key.Name] = key
+    end
+    type Binding = { State: any, Options: Options, Kind: string }
+    local Bindings: { [string]: Binding } = {}
+    local Pending: Options = {}
+    Config.Names = {} :: { string }
+    Config.Autoload = ""
+
+    local function Decode(binding: Binding, raw: any): any
+        local current = binding.State:Get()
+        local options = binding.Options
+        local kind = typeof(current)
+        if kind == "Color3" then
+            assert(type(raw) == "string" and raw:match("^%x%x%x%x%x%x$"), "Invalid color")
+            return Color3.fromHex(raw)
+        elseif kind == "EnumItem" then
+            assert(type(raw) == "string", "Invalid key")
+            return assert(Keys[raw], "Invalid key")
+        end
+
+        assert(typeof(raw) == kind, "Unexpected value type")
+        if kind == "number" then
+            assert(math.abs(raw) < math.huge, "Invalid number")
+            if binding.Kind == "Alpha" then
+                return math.clamp(raw, 0, 1)
+            elseif binding.Kind == "Slider" or options.Numeric then
+                return Utilities.Round(raw, options)
+            end
+        elseif binding.Kind == "Range" then
+            assert(#raw == 2 and type(raw[1]) == "number" and type(raw[2]) == "number", "Invalid range")
+            assert(raw[1] <= raw[2], "Invalid range order")
+            return { Utilities.Round(raw[1], options), Utilities.Round(raw[2], options) }
+        elseif options.Items then
+            if options.Multi then
+                local result = {}
+                for _, item in raw do
+                    assert(table.find(options.Items, item), "Unknown option")
+                    table.insert(result, item)
+                end
+                return result
+            end
+            assert(raw == "" or table.find(options.Items, raw), "Unknown option")
+        end
+        return raw
+    end
+
+    function Utilities.Bind(key: string, state: any, options: Options, kind: string): ()
+        local binding = Bindings[key]
+        if not binding or binding.State ~= state then
+            binding = { State = state, Options = options, Kind = kind }
+            Bindings[key] = assert(binding)
+        else
+            binding.Options = options
+        end
+
+        if Pending[key] ~= nil then
+            local ok, value = pcall(Decode, binding, Pending[key])
+            Pending[key] = nil
+            if ok then
+                state:Set(value)
+            else
+                warn(`Vanta skipped {key}: {value}`)
+            end
+        end
+    end
+
+    function Config.Export(): string
+        local values = table.clone(Pending)
+        for key, binding in Bindings do
+            local value = binding.State:Get()
+            if typeof(value) == "Color3" then
+                value = value:ToHex()
+            elseif typeof(value) == "EnumItem" then
+                value = value.Name
+            end
+            values[key] = value
+        end
+        return Services.Http:JSONEncode({ Version = 1, Values = values })
+    end
+
+    function Config.Import(json: string): (boolean, string?)
+        local ok, err = Utilities.Try(function(): ()
+            assert(#json <= 1048576, "Profile exceeds 1 MB")
+            local data = Services.Http:JSONDecode(json)
+            assert(data.Version == 1 and type(data.Values) == "table", "Invalid Vanta profile")
+            local changes = {}
+            local pending = {}
+            for key, raw in data.Values do
+                assert(type(key) == "string", "Invalid flag")
+                local binding = Bindings[key]
+                if binding then
+                    changes[binding.State] = Decode(binding, raw)
+                else
+                    pending[key] = raw
+                end
+            end
+
+            Pending = pending
+            for state, value in changes do
+                state:Set(value)
+            end
+        end)
+        return ok, if ok then nil else tostring(err)
+    end
+
+    function Config.Refresh(): (boolean, string?)
+        local ok, err = Utilities.Try(function(): ()
+            local folder = Files.Root .. Files.Profiles
+            local paths = {}
+            if Files.Persistent then
+                Files.Ensure(folder)
+                paths = Files.Api.listfiles(folder)
+            else
+                for path in Files.Memory do
+                    if path:sub(1, #folder + 1) == folder .. "/" then
+                        table.insert(paths, path)
+                    end
+                end
+            end
+            local names = {}
+            for _, path in paths do
+                local name = path:gsub("\\", "/"):match("([^/]+)%.json$")
+                if name and Files.Valid(name) then
+                    table.insert(names, name)
+                end
+            end
+            table.sort(names)
+            Config.Names = names
+            local auto = Files.Read("autoload.txt") or ""
+            Config.Autoload = if table.find(names, auto) then auto else ""
+        end)
+        return ok, if ok then nil else tostring(err)
+    end
+
+    local function Update(name: string, action: string): (boolean, string?)
+        if not Files.Valid(name) then
+            return false, "Use a name with 1–64 letters, digits, spaces, underscores or hyphens"
+        end
+
+        local ok, err = Utilities.Try(function(): ()
+            local file = name .. ".json"
+            local existing = Files.Read(file)
+            if action == "Create" then
+                assert(not existing, "Profile already exists")
+            else
+                assert(existing, "Profile not found")
+            end
+
+            if action == "Load" then
+                local loaded, reason = Config.Import(assert(existing))
+                assert(loaded, reason or "Invalid profile")
+            elseif action == "Delete" then
+                Files.Write(file, nil)
+                if Config.Autoload == name then
+                    Files.Write("autoload.txt", nil)
+                end
+            elseif action == "Autoload" then
+                Files.Write("autoload.txt", name)
+            else
+                Files.Write(file, Config.Export())
+            end
+        end)
+        if not ok then
+            return false, tostring(err)
+        end
+        return Config.Refresh()
+    end
+
+    function Config.Save(name: string, _overwrite: boolean?): (boolean, string?)
+        return Update(name, if _overwrite then "Overwrite" else "Create")
+    end
+
+    function Config.Load(name: string): (boolean, string?)
+        return Update(name, "Load")
+    end
+
+    function Config.Delete(name: string): (boolean, string?)
+        return Update(name, "Delete")
+    end
+
+    function Config.SetAutoload(_name: string?): (boolean, string?)
+        if _name then
+            return Update(_name, "Autoload")
+        end
+
+        local ok, err = Utilities.Try(function(): ()
+            Files.Write("autoload.txt", nil)
+        end)
+        if not ok then
+            return false, tostring(err)
+        end
+        Config.Autoload = ""
+        return true, nil
+    end
+
+    function Utilities.ClearConfig(): ()
+        table.clear(Bindings)
+        table.clear(Pending)
+        Config.Names = {}
+        Config.Autoload = ""
+    end
+
+    function Utilities.StartConfig(options: Options): ()
+        Utilities.ClearConfig()
+        local gameName = options.GameName or tostring(game.GameId)
+        assert(Files.Valid(gameName), "Invalid GameName")
+        Files.Root = "Z-Ware/" .. gameName
+        local api = Files.Api
+        Files.Persistent = not options.MemoryOnly
+        for _, name in { "isfile", "readfile", "writefile", "delfile", "listfiles", "makefolder", "isfolder" } do
+            if type(api[name]) ~= "function" then
+                Files.Persistent = false
+                break
+            end
+        end
+        Config.Persistent = Files.Persistent
+        if options.Autoload then
+            local ok, message = Config.Refresh()
+            if ok and Config.Autoload ~= "" then
+                ok, message = Config.Load(Config.Autoload)
+            end
+            if not ok then
+                warn(`Vanta autoload: {message}`)
+            end
+        end
+    end
+end
+--#endregion
+
 --#region Controls
 do
     function Utilities.State(node: Node, options: Options, fallback: any): any
-        if options.State then
-            return options.State
+        local state = options.State or Vanta.State(node.Path, if options.Default == nil then fallback else options.Default)
+        if options.Save ~= false and not Interface.Floating and node.Data.Kind ~= "Progress" then
+            local key = options.Flag or StateIds[state] or node.Path
+            Utilities.Bind(key, state, options, node.Data.Kind)
+            if options.Alpha then
+                Utilities.Bind(key .. ":Alpha", options.Alpha, options, "Alpha")
+            end
         end
-
-        return Vanta.State(node.Path, if options.Default == nil then fallback else options.Default)
+        return state
     end
 
     local function ControlAccent(color: Color3): Color3
@@ -1617,16 +2018,7 @@ do
         return Utilities.Result(node, state:Get())
     end
 
-    function Utilities.Round(value: number, options: Options): number
-        local start = options.Min or 0
-        local step = options.Step or 1
-        assert(step > 0, "Step must be positive")
-        return math.clamp(
-            start + math.round((value - start) / step) * step,
-            options.Min or -math.huge,
-            options.Max or math.huge
-        )
-    end
+
 
     function Render.Bar(id: string, options: Options, kind: string): Result
         local progress = kind == "Progress"
@@ -1726,7 +2118,7 @@ do
             PlaceholderText = options.Placeholder or "",
             PlaceholderColor3 = Theme.Secondary,
             TextSize = Theme.TextSize,
-            FontFace = if typeof(Theme.Font) == "Font" then Theme.Font else Font.fromEnum(Theme.Font),
+            FontFace = Utilities.FontFace(Theme.Font),
             TextXAlignment = Enum.TextXAlignment.Left,
             TextYAlignment = if options.Multiline then Enum.TextYAlignment.Top else Enum.TextYAlignment.Center,
             ClearTextOnFocus = false,
@@ -1792,6 +2184,7 @@ do
 
     function Vanta.Search(id: string, options: Options): Result
         local style = table.clone(options)
+        style.Save = options.Save == true
         style.Icon = "search"
         return Vanta.Input(id, style)
     end
@@ -1805,6 +2198,7 @@ do
     end
 
     function Popup.Open(_anchor: Node?, options: Options): ()
+        local owner = if _anchor then _anchor.Data.Owner else Interface.Window
         Execution.Serial += 1
         Execution.Popup = {
             Anchor = _anchor,
@@ -1814,6 +2208,8 @@ do
             Started = os.clock(),
             Fields = {},
             Owner = if _anchor then _anchor.Data.Owner else nil,
+            Font = if owner then owner.Font else Theme.Font,
+            Bold = if owner then owner.Bold else Theme.Bold,
         }
         Execution.Binding = nil
         Execution.Drag = nil
@@ -2177,7 +2573,7 @@ do
         Render.Image(button, "Icon", icon, Offset(6, 6), Offset(16, 16))
     end
 
-    function Vanta.Window(id: string, options: Options, body: Body): ()
+    function Render.Window(id: string, options: Options, body: Body): ()
         local root = Interface.Root
         local node = Render.Node(root, "Window:" .. id, "Frame", { Active = true })
         local window = node.Data
@@ -2189,6 +2585,7 @@ do
             window.Subs = {}
         end
         window.Node = node
+        window.Font, window.Bold = Theme.Font, Theme.Bold
         window.Open = options.State or Vanta.State(node.Path, true)
         window.Key = options.Key or Key.RightShift
         table.insert(Interface.Windows, window)
@@ -2849,6 +3246,164 @@ do
 end
 --#endregion
 
+--#region Watermark
+do
+    local function Duration(seconds: number): string
+        return string.format("%02d:%02d:%02d", math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60)
+    end
+
+    function Vanta.Watermark(id: string, options: Options): ()
+        if options.Visible == false then
+            return
+        end
+
+        local node = Render.Node(Interface.Root, "Watermark:" .. id, "Frame", { ZIndex = 90000, Interactable = false })
+        local data = node.Data
+        local now = Execution.FrameTime
+        local elapsed = math.floor(now - Execution.Started)
+        if data.Second ~= elapsed or data.Title ~= options.Title or data.Game ~= options.Game then
+            data.Second, data.Title, data.Game = elapsed, options.Title, options.Game
+            local player = Services.Players.LocalPlayer
+            local ping = if player then math.round(player:GetNetworkPing() * 1000) else 0
+            local values = { options.Title or "Z-Ware", options.Game or Execution.GameName }
+            if options.FPS ~= false then
+                table.insert(values, `{Execution.Fps or 0} FPS`)
+            end
+            if options.Ping ~= false then
+                table.insert(values, `{ping} ms`)
+            end
+            if options.Session ~= false then
+                table.insert(values, "Session Time: " .. Duration(elapsed))
+            end
+            if options.Clock ~= false then
+                table.insert(values, "Time: " .. os.date("%H:%M:%S"))
+            end
+            data.Text = table.concat(values, "  |  ")
+        end
+
+        local corner = options.Position or "TopRight"
+        local right = corner:find("Right", 1, true) ~= nil
+        local bottom = corner:find("Bottom", 1, true) ~= nil
+        local margin = options.Margin or 14
+        local x, y = if right then 1 else 0, if bottom then 1 else 0
+        Render.Set(node, "AnchorPoint", Vector2.new(x, y))
+        Render.Set(node, "Position", Rect(x, if right then -margin else margin, y, if bottom then -margin else margin))
+        Render.Paint(node, Theme.Section, 9, Theme.Border:Lerp(Theme.Accent, 0.18))
+        Render.Gradient(node, White, Color3.new(0.7, 0.7, 0.74), 80)
+        Render.Image(node, "Logo", options.Icon or VantaLogo, Offset(11, 8), Offset(18, 18), Theme.Accent)
+        local text = Render.Text(node, "Label", data.Text, Offset(38, 0), Rect(1, -50, 1, 0), {
+            Size = 14,
+            Font = options.Font,
+            Truncate = Enum.TextTruncate.None,
+        })
+        local available = math.max(0, Interface.Root.Object.AbsoluteSize.X - margin * 2)
+        Render.Set(node, "Size", Offset(math.min(available, text.Object.TextBounds.X + 51), 34))
+        Render.Set(node, "ClipsDescendants", true)
+    end
+end
+--#endregion
+
+--#region Configuration Panel
+do
+    function Vanta.ConfigSection(id: string, _options: Options?): ()
+        local options: Options = _options or {}
+        local path = Interface.Parent.Path .. "/Profiles:" .. id
+        local name = Vanta.State(path .. ":Name", "")
+        local selected = Vanta.State(path .. ":Selected", "")
+        local json = Vanta.State(path .. ":JSON", "")
+        local confirm = Vanta.State(path .. ":Confirm", "")
+        local ready = Vanta.State(path .. ":Ready", false)
+
+        local function report(title: string, ok: boolean, message: string?): ()
+            confirm:Set("")
+            Vanta.Notify({ Title = title, Type = if ok then "Success" else "Error", Description = message })
+        end
+
+        if not ready:Get() then
+            ready:Set(true)
+            local ok, err = Config.Refresh()
+            if not ok then
+                report("Refresh Failed", false, err)
+            end
+        end
+
+        Vanta.Section(id, { Text = options.Text or "Configuration", Icon = "folder-cog" }, function(): ()
+            if not Config.Persistent then
+                Vanta.Description("Storage", "Session storage • Export JSON to keep a profile outside this session.")
+            end
+            Vanta.Row("Create", 2, function(): ()
+                Vanta.Input("Name", { Placeholder = "Config Name", State = name, Save = false })
+                if Vanta.Button("New", { Text = "Create Config", Icon = "plus" }).Clicked then
+                    local ok, err = Config.Save(name:Get())
+                    if ok then
+                        selected:Set(name:Get())
+                    end
+                    report("Create Config", ok, err)
+                end
+            end)
+            if not table.find(Config.Names, selected:Get()) then
+                selected:Set(Config.Names[1] or "")
+                confirm:Set("")
+            end
+            Vanta.Dropdown("Profiles", {
+                Items = Config.Names,
+                State = selected,
+                Placeholder = "No Profiles",
+                Disabled = #Config.Names == 0,
+                Save = false,
+            })
+            local key = selected:Get()
+            Vanta.Row("Actions", 4, function(): ()
+                local disabled = key == ""
+                if Vanta.Button("Load", { Text = "Load", Disabled = disabled }).Clicked then
+                    report("Load Config", Config.Load(key))
+                end
+                if Vanta.Button("Overwrite", { Text = "Overwrite", Disabled = disabled }).Clicked then
+                    report("Overwrite Config", Config.Save(key, true))
+                end
+                local deleting = confirm:Get() == key and not disabled
+                if Vanta.Button("Delete", {
+                    Text = if deleting then "Confirm Delete" else "Delete",
+                    Disabled = disabled,
+                    Danger = true,
+                }).Clicked then
+                    if deleting then
+                        report("Delete Config", Config.Delete(key))
+                    else
+                        confirm:Set(key)
+                    end
+                end
+                if Vanta.Button("Refresh", { Text = "Refresh", Icon = "refresh-cw" }).Clicked then
+                    report("Refresh List", Config.Refresh())
+                end
+            end)
+            Vanta.Row("Startup", 2, function(): ()
+                if Vanta.Button("Set", { Text = "Set as Autoload", Disabled = key == "" }).Clicked then
+                    report("Set Autoload", Config.SetAutoload(key))
+                end
+                if Vanta.Button("Clear", { Text = "Reset Autoload", Disabled = Config.Autoload == "" }).Clicked then
+                    report("Reset Autoload", Config.SetAutoload())
+                end
+            end)
+            Vanta.Description("Auto", "Current autoload: " .. (if Config.Autoload == "" then "None" else Config.Autoload))
+            Vanta.Input("Data", { State = json, Save = false, Placeholder = "Config JSON", Live = false })
+            Vanta.Row("Transfer", 2, function(): ()
+                if Vanta.Button("Import", { Text = "Import JSON", Icon = "upload" }).Clicked then
+                    report("Import Config", Config.Import(json:Get()))
+                end
+                if Vanta.Button("Export", { Text = "Export JSON", Icon = "download" }).Clicked then
+                    local ok, value = pcall(Config.Export)
+                    if ok then
+                        json:Set(value)
+                    end
+                    report("Export Config", ok, if ok then "Copy the JSON from the field above." else tostring(value))
+                end
+            end)
+        end)
+    end
+end
+--#endregion
+
 --#region Component Styles
 do
     local function RestoreTheme<R...>(previous: Options, ...: R...): R...
@@ -2870,7 +3425,29 @@ do
         end
     end
 
-    Vanta.Window = Styled(Vanta.Window)
+    function Vanta.Window(id: string, options: Options, body: Body): ()
+        if not (options.Font or options.BoldFont or options.Danger) then
+            Render.Window(id, options, body)
+            return
+        end
+
+        local font = options.Font or Theme.Font
+        local bold = options.BoldFont or Theme.Bold
+        if options.Font and not options.BoldFont then
+            bold = Utilities.MediumFace(font)
+        end
+        local previous = Theme
+        if options.Danger then
+            Theme = Utilities.DangerTheme(previous)
+        end
+        local oldFont, oldBold = Theme.Font, Theme.Bold
+        Theme.Font, Theme.Bold = font, bold
+        Render.Window(id, options, body)
+        Theme.Font, Theme.Bold = oldFont, oldBold
+        Theme = previous
+    end
+
+    Vanta.Watermark = Styled(Vanta.Watermark)
     Vanta.Tab = Styled(Vanta.Tab)
     Vanta.SubTab = Styled(Vanta.SubTab)
     Vanta.Section = Styled(Vanta.Section)
@@ -3016,6 +3593,8 @@ do
         table.clear(Execution)
         table.clear(Interface)
         table.clear(States)
+        table.clear(StateIds)
+        Utilities.ClearConfig()
         table.clear(Notifications)
     end
 
@@ -3023,6 +3602,13 @@ do
         assert(Execution.Screen, "Start Vanta first")
         Execution.Frame += 1
         Execution.FrameTime = os.clock()
+        Execution.Frames += 1
+        local elapsed = Execution.FrameTime - Execution.Sample
+        if elapsed >= 0.5 then
+            Execution.Fps = math.round(Execution.Frames / elapsed)
+            Execution.Frames = 0
+            Execution.Sample = Execution.FrameTime
+        end
         table.clear(Execution.Shortcuts)
         Interface.Windows = {}
         Interface.Tooltip = nil
@@ -3039,6 +3625,10 @@ do
         if overlay and (overlay.Danger or (overlay.Node and overlay.Node.Data.Danger)) then
             Theme = Utilities.DangerTheme(previous)
         end
+        if overlay and overlay.Font then
+            Theme = table.clone(Theme)
+            Theme.Font, Theme.Bold = overlay.Font, overlay.Bold
+        end
         Popup.Draw()
         Theme = previous
         Render.Notifications()
@@ -3051,7 +3641,7 @@ do
             return
         end
 
-        local environment: Options = getfenv()
+        local environment = Files.Api
         local syn = environment.syn
         local protectgui = environment.protectgui or (syn and syn.protect_gui)
         local gethui = environment.gethui
@@ -3073,6 +3663,11 @@ do
     function Vanta.Start(draw: Body, _options: Options?): ScreenGui
         Vanta.Shutdown()
         local options: Options = _options or {}
+        Utilities.StartConfig(options)
+        Execution.Started = os.clock()
+        Execution.GameName = options.GameName or "Roblox"
+        Execution.Frames = 0
+        Execution.Sample = Execution.Started
 
         local screen = Instance.new("ScreenGui")
         screen.Name = options.Name or "Vanta"

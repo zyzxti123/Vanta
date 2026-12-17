@@ -1,0 +1,172 @@
+# Vanta
+
+Vanta is a client-side immediate-mode UI for Roblox. The entire library, default theme and Lucide atlas map live in `Vanta.lua`. No HTTP, executor, plugin or server script is needed at runtime.
+
+## Run in Studio
+
+Create a ModuleScript named `Vanta` and a LocalScript named `Vanta.Preview` under StarterPlayerScripts. Paste the corresponding files into them and start Play. With a sync tool, map the preview explicitly as a LocalScript. A plain .lua filename can default to ModuleScript.
+
+Right Shift hides or restores the showcase. Ctrl+K searches the frontmost searchable window. Use Up, Down and Enter to navigate. Escape dismisses an overlay or cancels key capture. The title bar moves a window, the lower-right grip resizes it, and the minus button collapses it. Secondary opens the Inspector. F8 toggles it. Both windows share Speed.
+
+The main showcase uses a 1050 × 760 window. General follows the reference grid. Components contains the compact color picker, range slider and status controls. Palette edits theme colors, Icons searches the Lucide catalog, Motion adjusts transitions and scene blur, and Windows controls the Inspector.
+
+## Minimal client
+
+```luau
+--!strict
+
+local Vanta = require(script.Parent.Vanta)
+local enabled = Vanta.State("Lights", true)
+
+Vanta.Start(function(): ()
+    Vanta.Window("Example", { Title = "Lighting", Sidebar = false }, function(): ()
+        Vanta.Section("Controls", { Text = "Controls", Icon = "sun" }, function(): ()
+            Vanta.Toggle("Lights", { Text = "Enable Lights", State = enabled })
+            if enabled:Get() then
+                Vanta.Slider("Power", { Text = "Power", Min = 0, Max = 100, Default = 50 })
+            end
+
+            if Vanta.Button("Save", { Text = "Save" }).Clicked then
+                Vanta.Notify({ Type = "Success", Title = "Saved" })
+            end
+        end)
+    end)
+end)
+```
+
+## Profiles, window fonts and watermark
+
+```luau
+Vanta.Start(function(): ()
+    Vanta.Watermark("Status", { Title = "Vanta", Position = "TopRight" })
+    Vanta.Window("Main", { Title = "Vanta", Font = Enum.Font.Ubuntu }, function(): ()
+        Vanta.Tab("Settings", { Icon = "settings" }, function(): ()
+            Vanta.Toggle("Hints", { Text = "Enable Hints", Flag = "Hints" })
+            Vanta.ConfigSection("Profiles")
+        end)
+    end)
+end, { GameName = "My Game", Autoload = true })
+```
+
+The configuration section creates, loads, overwrites and deletes named profiles, refreshes the list and manages autoload. Export fills the JSON field for copying. Paste JSON there and click Import to apply it. Save separately to keep the result. Vanta uses its own versioned JSON format.
+
+- Use `Flag` for a stable key. The default is the shared state ID or the control path. Use the same key for controls sharing a value. Use `Save = false` on every control exposing a private or temporary value. Search fields are excluded by default.
+- Profiles include toggles, checkboxes, radio selections, sliders, ranges, input values, keybinds, dropdowns, lists, segmented controls, colors and opacity. Controls on lazy pages receive loaded values when first declared. Use state subscriptions to react to programmatic changes.
+- When file APIs are available, profiles live in `Z-Ware/<GameName>/Configs/Vanta/` with an optional `autoload.txt`. GameName defaults to the universe ID for storage. In Studio, or with `MemoryOnly = true`, profiles last for the lifetime of the loaded library. Check `Vanta.Config.Persistent` before relying on disk persistence.
+- `Vanta.Config.Save(name)` creates a profile. Pass true as the second argument to overwrite an existing one. `Load(name)`, `Delete(name)`, `Refresh()`, `SetAutoload(name?)` and `Import(json)` return a success flag and optional error message. Omit the name to clear autoload. `Export()` returns JSON. Read `Names` and `Autoload` after refreshing.
+- Window accepts `Font` and `BoldFont` as Enum.Font or Font values. A custom Font uses the same family for headings by default. The watermark accepts Title, Game, Icon, Font, Position, Margin and Visible. Set FPS, Ping, Session or Clock to false to hide individual fields. Use TopLeft, TopRight, BottomLeft or BottomRight for Position.
+
+## Custom images
+
+Register each graphic once outside the draw callback. After Start, the cache uses the selected game folder. Registration can yield on the first download. Use an existing local image with Path or a trusted HTTPS PNG with Url. The download limit is 8 MB.
+
+```luau
+Vanta.RegisterAsset("Brand", {
+    Url = "https://raw.githubusercontent.com/zyzxti123/Vanta/main/Assets/Logo.png",
+    Fallback = 92250694025116,
+})
+```
+
+Use `Logo = "@Brand"` on a window or `Icon = "@Brand"` on controls and the watermark. Banner supports `BackgroundImage` and `ImageTransparency`. Downloaded images are reused by name under `Z-Ware/<GameName>/Cache/Vanta/`. Pass `Refresh = true` to replace the cached PNG. Registration returns false and a reason if local images are unavailable. The fallback can be an asset ID or a Lucide name.
+
+## Model and lifecycle
+
+- `Start(draw, options?) -> ScreenGui` starts a single session per required module and replaces its previous session. Defaults are IgnoreGuiInset = true, Name = "Vanta", DisplayOrder = 30 and ResetOnSpawn = false. Manual = true disables RenderStepped and requires calling `Step()` once per frame.
+- An explicit Parent bypasses automatic host selection. Studio clients use PlayerGui. In an executor environment the root ScreenGui uses protectgui or syn.protect_gui when available, then mounts under gethui() with CoreGui as the fallback.
+- Declare the entire tree in draw. Bodies run each frame, including hidden tabs and collapsed sections so that search can index them. Avoid yields and guard side effects with events. Omit a widget to destroy its GUI at the end of the frame. Use stable, unique IDs per scope without slashes. Use data IDs instead of row indices for reorderable lists.
+- `State(id, initial)` returns the existing state for a session-global ID or creates one. `state:Get()` reads it. `state:Set(value)` returns whether the value changed. Replace tables to publish changes. `state:Subscribe(callback)` returns an unsubscribe function. `Forget(id)` drops the registry reference. Without an explicit State, input values use the widget path and Default. Use explicit State for sharing across paths.
+- Interactive results expose Value, Clicked, Changed, Hovered and Instance. Clicked and Changed are edge flags consumed by the declaration. Changed reports input edits. Subscribe for programmatic changes. A shared State may already be updated before a later control is drawn.
+- `Shutdown()` disconnects runtime signals, cancels transitions, destroys owned GUI and clears session registries. Unsubscribe listeners from any externally retained state. Call Shutdown outside the draw callback. Automatic rendering stops and reports a traceback on a drawing error.
+
+## Windows and layout
+
+Functions use `(id, options, body)` for scopes and `(id, options)` for leaf widgets unless specified. Body is a function that declares children.
+
+| Function | Options and behavior |
+| --- | --- |
+| Window | Title, Subtitle, Logo, Size, Position, MinSize, MaxSize, Sidebar, SidebarWidth, Search, Effects, Key and boolean State for visibility. Size and position use Vector2 pixels. The initial size is 500 × 300. Give windows distinct keys for independent visibility. |
+| Tab, SubTab | Text, Icon, Disabled, Order, Tooltip. Group adds a sidebar heading. Declare tabs in a window and sub-tabs inside a tab. Set Lazy = true to skip the body on inactive pages. Lazy contents only appear in search while mounted. Use either direct content or a set of pages at each level. |
+| Stack, Scroll | Vertical list, optionally horizontal with Columns. Gap, Padding, Horizontal and Vertical use pixel spacing and Roblox alignment enums. Scroll uses an independent canvas with Height defaulting to 140. |
+| Row(id, count, body, options?) | Equal-width columns by default. Pass { Weights = { 2, 1 }, Gap = 14 } for a two-to-one split. Provide one positive weight per column. PaddingY overrides vertical padding. Set a child's Width to a pixel count or UDim to override. Height accepts pixels or UDim. A scale needs a bounded parent. |
+| Section, Tree | Text, Icon, Description, Open, State, Padding and Gap. Use Collapsible on sections. Tree always collapses. |
+| Accordion(id, entries) | Each entry has Text, optional Id and Body. Opens one entry at a time. |
+| Banner | Text supports rich text. Description, Color, Icon, Height, Effects, Animated, Body and Columns customize art and optional actions. Emblem = true draws the built-in metallic tile. Animated controls the moving gradient on the Path2D wave. |
+
+## Widget reference
+
+Common options include Text for display or search, Disabled, Tooltip, Width, Height and Order. Use Icon on captions and buttons. Use Description below any widget for longer help.
+
+| Function | Values and options |
+| --- | --- |
+| Label | Text, Rich, Bold, Wrap, Align, Size, Font, Color |
+| Description(id, text), Code(id, text) | Wrapped help or monospace text |
+| Separator(id), Spacer(id, height), Spinner(id) | Divider, empty pixels or loading indicator |
+| Image, Icon | Icon accepts a Lucide name, numeric asset ID or Roblox content URI. Optional Color and Height. |
+| Button, IconButton | Text, Icon, Primary, Selected, Color, TextColor. Omit Text for an icon-only button. |
+| Toggle, Checkbox, Radio | Boolean for Toggle and Checkbox. Set Checkmark = true to draw a tick instead of a solid selected square. Bind radio choices to the same State and supply a different Value for each. |
+| Slider, RangeSlider | Min, Max, Step, Suffix. Scalar or ordered pair of numbers. Default bounds 0–100 and step 1. |
+| Input, Search | Placeholder, Multiline, Live, Numeric, Min, Max, Step. Text changes live by default. Numeric values commit on focus loss. Search adds a search icon and returns the query. |
+| Dropdown, ListBox, Segmented | Items is an array of strings. Multi on Dropdown and ListBox returns an array. Searchable adds a filter to Dropdown. Query filters ListBox. RowHeight defaults to 20 px. Allow 4 px of vertical padding plus the desired rows. Multi-select chips remove values on click. Segmented takes an optional Icons array corresponding to Items. |
+| Keybind | Enum.KeyCode. Click to capture a replacement. Pass a boolean state as Toggle to flip it on key press, or read Value for custom shortcuts. |
+| ColorPicker | Color3 state. Optional Alpha is a separate numeric state from 0 to 1 for opacity. Reset restores Default or the opening color. |
+| Progress | Value, Min, Max, Suffix, Color |
+| Status, Badge | Text, Color and optional Icon |
+| Table(id, rows) | Array of string arrays with a bold header row |
+
+## Linked controls
+
+Use a row to place the key beside its toggle. Reserve space for the key name and the gap. The binding is active while the keybind is declared, including on inactive pages that remain mounted. Text entry, popup interaction and key capture suspend shortcuts.
+
+```luau
+local enabled = Vanta.State("HintsEnabled", true)
+local key = Vanta.State("HintsKey", Enum.KeyCode.H)
+local width = math.max(34, #key:Get().Name * 8 + 16)
+Vanta.Row("Hints", 2, function(): ()
+    Vanta.Toggle("Enabled", { Text = "Hints", State = enabled, Width = UDim.new(1, -width - 10) })
+    Vanta.Keybind("Key", { State = key, Toggle = enabled, Width = width })
+end, { Gap = 10 })
+```
+
+## Danger styling
+
+Use `Vanta.Button("Reset", { Text = "Reset", Danger = true })` for one action. Set `Danger = true` on a section, row, tab or window to tint its children and their popups. For helpers such as `Separator`, `Description` and `Table`, pass the options as the last argument. Use `Vanta.Style({ Danger = true }, body)` for a group without extra layout. The style leaves the action's behavior unchanged.
+
+The default `DangerAccent` is `#F07880`. Change it independently of Accent with `Vanta.SetTheme({ DangerAccent = Color3.fromHex("EF6672") })`. Explicit control colors take precedence where supported. The preview includes a standalone Reset button in General and a collapsible Danger Zone in Components.
+
+## Overlays and notifications
+
+```luau
+if Vanta.Button("Edit", { Text = "Edit" }).Clicked then
+    Vanta.Dialog({
+        Title = "Edit Profile",
+        Fields = { { Text = "Name" }, { Text = "Role" } },
+        Buttons = { "Cancel", "Apply" },
+        Submit = function(action: string, values: { string }): ()
+            if action == "Apply" then
+                Vanta.Notify({ Title = values[1], Description = values[2], Position = "TopRight" })
+            end
+        end,
+    })
+end
+```
+
+- `Dialog(options)` accepts Title, Description, Width, Fields, Body, Buttons, Dim and Submit. Omit Fields for messages or confirmations. Each field takes Text and optional Default. Submit receives the button label and ordered input values. Escape cancels without calling Submit.
+- `Popup(result.Instance, options)` anchors custom content to a widget. `ContextMenu(result, body)` registers a right-click action per frame. `MenuBar(id, entries)` takes button options with Body callbacks. `ClosePopup()` dismisses the active overlay. The manager supports one overlay at a time. Opening another replaces it.
+- `Notify(options)` returns a dismissal function. Type is Success, Warning, Error or Information. Set Title, Description, Icon, Indicator and Danger. Duration defaults to 4 seconds. Set 0 for manual dismissal.
+- `Vanta.SetTheme({ NotificationPosition = "TopLeft" })` changes the default corner for new notifications. Use `Position` on a single notification to override it. TopLeft, TopRight, BottomLeft and BottomRight have separate stacks. The initial default is BottomRight.
+
+## Motion and appearance
+
+The single script adapts hover highlighting, pulse and press effects from [VisualTweens](https://github.com/text21/VisualTweens) under the MIT license. The VisualTweens region uses the existing node event handlers and cancels pulse tweens on exit or disposal. Glow controls highlight strength. Hover and Press are durations in seconds. Animate = false turns off transitions.
+
+Use Opening and Closing for window visibility, Tab for page transitions and the sidebar marker, Collapse for sections, trees and accordions, Click for activation feedback, Toast for notifications, and Sweep for a single pass of decorative light. Durations use seconds. Lazy pages stay mounted until their exit animation finishes. Effects enables the window edge and sidebar arcs. The Motion page in the preview adjusts Tab and Collapse together.
+
+Keep declaring Window and set its boolean State to false to animate closing. Removing the declaration destroys it immediately. Reopening during a transition reverses from the current opacity. A closing window stays mounted and non-interactive until the transition ends. Fully opaque windows leave the temporary CanvasGroup after the fade to keep text sharp.
+
+Font and Bold accept Enum.Font or Font values. The defaults use Roboto Regular and Medium. WindowTransparency supplies the theme default for a window's Transparency option. Blur is an optional global scene blur amount from 0 to 56. Zero is the default. Vanta removes its own camera effect when all windows are hidden or minimized, or when the session ends.
+
+## Styling and tests
+
+Inspect `Vanta.DefaultTheme` for all tokens. `SetTheme({ Accent = Color3.fromHex("EEEEF0"), Animate = false })` updates the global theme. `Style(overrides, body)` scopes overrides to a subtree. Animation durations use seconds. Use `IconNames(query?)` for a sorted read-only list of matching names. Use `IconAsset("settings")` for the image URI, rectangle offset and size. The embedded 48 px atlas metadata comes from [lucide-roblox](https://github.com/latte-soft/lucide-roblox). License notices are in the Lucide region. Roblox must be able to serve the image assets.
+
+For automated checks, load Vanta.Tests as a sibling ModuleScript in an isolated client session with the preview disabled. Run `assert(require(script.Parent["Vanta.Tests"]))` from a LocalScript. The test owns the session and calls Shutdown. It checks state equality, subscription cleanup, instance identity, conditional removal and restoration, dialogs and repeated shutdown. The interactive examples are in Vanta.Preview.

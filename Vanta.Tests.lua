@@ -1,0 +1,209 @@
+--!strict
+
+local Vanta = require(script.Parent.Vanta)
+
+--#region Lifecycle
+do
+    local visible = true
+    local state = Vanta.State("Feature", false)
+    local calls = 0
+    local disconnect = state:Subscribe(function(value: boolean): ()
+        assert(value == state:Get())
+        calls += 1
+    end)
+    assert(not state:Set(false))
+    assert(state:Set(true) and calls == 1)
+    disconnect()
+    state:Set(false)
+    assert(calls == 1 and Vanta.State("Feature", true) == state)
+
+    local function draw(): ()
+        Vanta.Window("Test", { Sidebar = false }, function(): ()
+            if visible then
+                Vanta.Toggle("Feature", { Text = "Enable Feature", State = state })
+            end
+            Vanta.Button("Persistent", { Text = "Persistent" })
+        end)
+    end
+
+    local screen = Vanta.Start(draw, { Manual = true, Name = "VantaTests" })
+    assert(screen.IgnoreGuiInset)
+    Vanta.Step()
+    local toggle = assert(screen:FindFirstChild("Toggle:Feature", true))
+    local button = assert(screen:FindFirstChild("Button:Persistent", true))
+    local count = #screen:GetDescendants()
+    for _ = 1, 10 do
+        Vanta.Step()
+    end
+    assert(#screen:GetDescendants() == count)
+    assert(screen:FindFirstChild("Toggle:Feature", true) == toggle)
+    visible = false
+    Vanta.Step()
+    assert(toggle.Parent == nil and screen:FindFirstChild("Button:Persistent", true) == button)
+    state:Set(true)
+    visible = true
+    Vanta.Step()
+    local replacement = assert(screen:FindFirstChild("Toggle:Feature", true))
+    assert(replacement ~= toggle and state:Get())
+    Vanta.Dialog({ Title = "Test", Fields = { { Text = "Name" } } })
+    Vanta.Step()
+    assert(screen:FindFirstChild("Blocker", true))
+    Vanta.ClosePopup()
+    Vanta.Step()
+    assert(not screen:FindFirstChild("Blocker", true))
+    Vanta.Shutdown()
+    Vanta.Shutdown()
+    assert(screen.Parent == nil and button.Parent == nil)
+end
+--#endregion
+
+--#region Selection
+do
+    local selection = Vanta.State("Selection", "Two")
+
+    local function draw(): ()
+        Vanta.Window("Selection", { Sidebar = false, Transparency = 0.1 }, function(): ()
+            Vanta.ListBox("Values", { Items = { "One", "Two", "Three", "Four" }, Height = 64, State = selection })
+            Vanta.Dropdown("Tags", { Multi = true, Items = { "A", "B" }, Default = { "A", "B" } })
+        end)
+    end
+
+    Vanta.Style({ Animate = false, Blur = 4 }, function(): ()
+        local screen = Vanta.Start(draw, { Manual = true, Name = "VantaSelectionTests" })
+        Vanta.Step()
+        local list = assert(screen:FindFirstChild("ListBox:Values", true))
+        local first = assert(list:FindFirstChild("Option:1")) :: TextButton
+        local second = assert(list:FindFirstChild("Option:2")) :: TextButton
+        local text = assert(first:FindFirstChild("Value")) :: TextLabel
+        assert(text.TextXAlignment == Enum.TextXAlignment.Left)
+        assert(first.Size.Y.Offset == 20 and first.BackgroundColor3 ~= second.BackgroundColor3)
+        assert(screen:FindFirstChild("Chip2", true))
+        local selectedColor = second.BackgroundColor3
+        selection:Set("One")
+        Vanta.Step()
+        assert(first.BackgroundColor3 == selectedColor and second.BackgroundColor3 ~= selectedColor)
+        local blur = assert(assert(workspace.CurrentCamera):FindFirstChild("VantaBlur"))
+        Vanta.Shutdown()
+        assert(blur.Parent == nil)
+    end)
+end
+--#endregion
+
+--#region Motion
+do
+    local open = Vanta.State("WindowVisibility", true)
+
+    local function draw(): ()
+        Vanta.Window("Motion", { State = open, Effects = true }, function(): ()
+            Vanta.Tab("Page", {}, function(): ()
+                Vanta.Button("Action", { Text = "Action" })
+            end)
+        end)
+    end
+
+    local screen = Vanta.Start(draw, { Manual = true, Name = "VantaMotionTests", IgnoreGuiInset = false })
+    assert(not screen.IgnoreGuiInset)
+    Vanta.Style({ Animate = false }, Vanta.Step)
+    local window = assert(screen:FindFirstChild("Window:Motion", true)) :: Frame
+    local shell = assert(window:FindFirstChild("Shell"))
+    assert(shell:IsA("Frame") and window.Visible)
+    open:Set(false)
+    Vanta.Style({ Animate = true, Closing = 2 }, Vanta.Step)
+    assert(window.Visible and not window.Interactable)
+    assert(screen:FindFirstChild("Shell", true) == shell)
+    open:Set(true)
+    Vanta.Style({ Animate = false }, Vanta.Step)
+    assert(window.Interactable and shell.Parent == window)
+    assert(not window:FindFirstChild("WindowFade"))
+    open:Set(false)
+    Vanta.Style({ Animate = false }, Vanta.Step)
+    assert(not window.Visible and shell.Parent == nil)
+    Vanta.Shutdown()
+end
+--#endregion
+
+--#region Component Styles
+do
+    Vanta.Style({ Animate = false, NotificationPosition = "TopLeft", Accent = Color3.fromHex("00FFCC") }, function(): ()
+        local danger = true
+
+        local function draw(): ()
+            Vanta.Window("Styles", {}, function(): ()
+                Vanta.Section("Group", { Danger = danger, Collapsible = true }, function(): ()
+                    Vanta.Label("Warning", {})
+                end)
+                Vanta.Label("Normal", {})
+            end)
+        end
+
+        local screen = Vanta.Start(draw, { Manual = true, Name = "VantaStyleTests" })
+        Vanta.Notify({ Title = "Default", Danger = true })
+        Vanta.Notify({ Title = "Override", Position = "BottomRight" })
+        Vanta.Step()
+        local first = assert(screen:FindFirstChild("Stack1", true)) :: Frame
+        local second = assert(screen:FindFirstChild("Stack2", true)) :: Frame
+        assert(first.Position.X.Scale == 0 and first.Position.Y.Scale == 0)
+        assert(second.Position.X.Scale == 1 and second.Position.Y.Scale == 1)
+        local warning = assert(screen:FindFirstChild("Label:Warning", true))
+        local normal = assert(screen:FindFirstChild("Label:Normal", true))
+        local tinted = assert(warning:FindFirstChild("Text")) :: TextLabel
+        local plain = assert(normal:FindFirstChild("Text")) :: TextLabel
+        assert(tinted.TextColor3.R > tinted.TextColor3.G and tinted.TextColor3 ~= plain.TextColor3)
+        danger = false
+        Vanta.Step()
+        assert(tinted.TextColor3 == plain.TextColor3)
+        Vanta.Shutdown()
+    end)
+end
+--#endregion
+
+--#region Profiles
+do
+    local config = Vanta.Config
+    local function draw(): ()
+        Vanta.Watermark("Test", { Title = "Vanta", Position = "BottomLeft" })
+        Vanta.Window("Profile", { Font = Enum.Font.Code }, function(): ()
+            Vanta.Label("Sample", { Text = "Sample" })
+            Vanta.Toggle("Active", { State = Vanta.State("Enabled", true), Flag = "enabled" })
+            Vanta.Slider("Amount", { Default = 5, Min = 0, Max = 10, Flag = "amount" })
+            Vanta.RangeSlider("Range", { Default = { 12, 35 }, Flag = "range" })
+            Vanta.ColorPicker("Color", { Default = Color3.fromHex("B47085"), Alpha = Vanta.State("Alpha", 0.4) })
+            Vanta.Keybind("Key", { State = Vanta.State("Binding", Enum.KeyCode.H) })
+            Vanta.Dropdown("Items", { Multi = true, Items = { "A", "B" }, Default = { "B" } })
+            Vanta.Input("Private", { Save = false, Default = "ExcludedText" })
+            Vanta.ConfigSection("Manager")
+        end)
+    end
+
+    local options = { Manual = true, MemoryOnly = true, GameName = "Vanta Tests", Autoload = true }
+    local screen = Vanta.Start(draw, options)
+    Vanta.Step()
+    local label = assert(screen:FindFirstChild("Label:Sample", true))
+    local caption = assert(label:FindFirstChild("Text")) :: TextLabel
+    assert(caption.FontFace == Font.fromEnum(Enum.Font.Code))
+    assert(screen:FindFirstChild("Watermark:Test", true))
+    assert(not config.Persistent and not config.Save("../unsafe"))
+    assert(not config.Export():find("ExcludedText", 1, true))
+    assert(config.Save("Test"))
+    assert(not config.Save("Test"))
+    local enabled = Vanta.State("Enabled", true)
+    enabled:Set(false)
+    assert(config.Save("Test", true))
+    enabled:Set(true)
+    Vanta.State("Alpha", 1):Set(1)
+    Vanta.State("Binding", Enum.KeyCode.H):Set(Enum.KeyCode.C)
+    assert(config.Load("Test"))
+    assert(not enabled:Get() and Vanta.State("Alpha", 1):Get() == 0.4)
+    assert(Vanta.State("Binding", Enum.KeyCode.H):Get() == Enum.KeyCode.H)
+    assert(not config.Import('{"Version":1,"Values":{"enabled":true,"range":[8,1]}}'))
+    assert(not enabled:Get())
+    assert(config.SetAutoload("Test"))
+    Vanta.Start(draw, options)
+    Vanta.Step()
+    assert(not Vanta.State("Enabled", true):Get())
+    assert(config.Delete("Test") and config.Autoload == "" and #config.Names == 0)
+    Vanta.Shutdown()
+end
+--#endregion
+
+return true

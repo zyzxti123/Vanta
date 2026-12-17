@@ -282,10 +282,26 @@ end
 
 --#region Startup
 do
+    local Fonts: { [string]: Enum.Font } = {
+        Roboto = Enum.Font.Roboto,
+        Gotham = Enum.Font.Gotham,
+        SourceSans = Enum.Font.SourceSans,
+        Ubuntu = Enum.Font.Ubuntu,
+        Code = Enum.Font.Code,
+    }
+
     function Preview.Draw(): ()
         local accent = Vanta.State("Accent", Color3.fromHex("EEEEF0"))
         local animate = Vanta.State("Animate", true)
         local auxiliary = Vanta.State("Aux", false)
+        local watermark = Vanta.State("Watermark", true)
+        local font = Vanta.State("Font", "Roboto")
+        Vanta.Watermark("Preview", {
+            Title = "Vanta",
+            Game = "Preview",
+            Visible = watermark:Get(),
+            Icon = "@VantaLogo",
+        })
         Vanta.SetTheme({
             Accent = accent:Get(),
             Animate = animate:Get(),
@@ -294,6 +310,8 @@ do
         Vanta.Window("Vanta", {
             Title = "Vanta",
             Subtitle = "v1.0",
+            Font = Fonts[font:Get()],
+            Logo = "@VantaLogo",
             Size = Vector2.new(1050, 760),
             MinSize = Vector2.new(925, 390),
             SidebarWidth = 178,
@@ -315,9 +333,7 @@ do
                             Text = if token == "DangerAccent" then "Danger Accent" else token,
                             Default = Vanta.DefaultTheme[token],
                         })
-                        if color.Changed then
-                            Vanta.SetTheme({ [token] = color.Value })
-                        end
+                        Vanta.SetTheme({ [token] = color.Value })
                     end
                 end)
             end)
@@ -410,7 +426,13 @@ do
             end)
 
             Vanta.Tab("Settings", { Text = "Settings", Icon = "settings" }, function(): ()
+                Vanta.ConfigSection("Profiles")
                 Vanta.Section("Appearance", { Text = "Appearance", Icon = "palette" }, function(): ()
+                    Vanta.Toggle("Watermark", { Text = "Enable Watermark", State = watermark })
+                    Vanta.Dropdown("Font", {
+                        Items = { "Roboto", "Gotham", "SourceSans", "Ubuntu", "Code" },
+                        State = font,
+                    })
                     Vanta.Toggle("Motion", { Text = "Enable Animations", State = animate })
                     Vanta.ColorPicker("Accent", { Text = "Accent Color", State = accent, Default = Color3.fromHex("EEEEF0") })
                     Vanta.Toggle("Window", { Text = "Enable Second Window", State = auxiliary })
@@ -430,6 +452,10 @@ do
         end)
     end
 
-    Vanta.Start(Preview.Draw)
+    Vanta.Start(Preview.Draw, { GameName = "Vanta Preview", Autoload = true })
+    Vanta.RegisterAsset("VantaLogo", {
+        Url = "https://raw.githubusercontent.com/zyzxti123/Vanta/main/Assets/Logo.png",
+        Fallback = 92250694025116,
+    })
 end
 --#endregion
