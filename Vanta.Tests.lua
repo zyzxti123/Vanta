@@ -528,4 +528,111 @@ do
 end
 --#endregion
 
+--#region Subscription Timing
+do
+    Vanta.Start(function(): () end, { Manual = true, MemoryOnly = true })
+    local value = Vanta.State("Timing", 0)
+    local settled: { number } = {}
+    local limited: { number } = {}
+    local cancelled: { number } = {}
+    value:Subscribe(function(current: number): ()
+        table.insert(settled, current)
+    end, { Debounce = 0.1 })
+    value:Subscribe(function(current: number): ()
+        table.insert(limited, current)
+    end, { Throttle = 0.1 })
+    local stop = value:Subscribe(function(current: number): ()
+        table.insert(cancelled, current)
+    end, { Debounce = 0.1 })
+    value:Set(1)
+    value:Set(2)
+    value:Set(3)
+    stop()
+    task.wait(0.25)
+    assert(#settled == 1 and settled[1] == 3)
+    assert(#limited == 2 and limited[1] == 1 and limited[2] == 3)
+    assert(#cancelled == 0)
+    value:Set(4)
+    Vanta.Shutdown()
+    task.wait(0.2)
+    assert(#settled == 1)
+end
+--#endregion
+
+--#region Conditions and Lifecycle
+do
+    local ready, unloaded, loaded, themes = 0, 0, 0, 0
+    local visibility: { boolean } = {}
+    local visible = true
+    local editing = Vanta.State("Editing", false)
+    local selected = Vanta.State("TreeSelection", "child")
+    local items = {
+        { Id = "parent", Open = true, Children = { { Id = "child", Text = "Child" } } },
+    }
+    Vanta.OnReady(function(): ()
+        ready += 1
+    end)
+    Vanta.OnUnload(function(): ()
+        unloaded += 1
+    end)
+    Vanta.OnConfigLoaded(function(name: string): ()
+        if name == "TreeTest" then
+            loaded += 1
+        end
+    end)
+    Vanta.OnVisibilityChanged(function(value: boolean, id: string): ()
+        if id == "Hooks" then
+            table.insert(visibility, value)
+        end
+    end)
+    local disconnect = Vanta.OnThemeChanged(function(): ()
+        themes += 1
+    end)
+    local function draw(): ()
+        Vanta.Window("Hooks", { Visible = visible, Loading = false }, function(): ()
+            Vanta.Toggle("Editing", { Flag = "enabled", Save = false, State = editing, Description = "Allow edits" })
+            Vanta.TreeView("Items", { Items = items, State = selected, DisabledWhen = { enabled = false } })
+            Vanta.Section("Details", { VisibleWhen = editing }, function(): ()
+                Vanta.Button("Remove", {
+                    Text = "Remove",
+                    DangerWhen = function(): boolean
+                        return selected:Get() == "child"
+                    end,
+                })
+            end)
+        end)
+    end
+    local screen = Vanta.Start(draw, { Manual = true, MemoryOnly = true, GameName = "TreeTests" })
+    Vanta.Style({ Animate = false }, function(): ()
+        Vanta.SetTheme({ Glow = 0.123 })
+        Vanta.SetTheme({ Glow = 0.123 })
+        disconnect()
+        Vanta.SetTheme({ Glow = 0.124 })
+        Vanta.Step()
+        Vanta.Step()
+        assert(themes == 1 and ready == 1 and #visibility == 0)
+        local tree = screen:FindFirstChild("TreeView:Items", true) :: ScrollingFrame
+        assert(not tree.Interactable and tree:FindFirstChild("Row:child"))
+        assert(not screen:FindFirstChild("Section:Details", true))
+        editing:Set(true)
+        Vanta.Step()
+        assert(tree.Interactable and screen:FindFirstChild("Button:Remove", true))
+        assert(Vanta.Config.Save("TreeTest"))
+        selected:Set("parent")
+        assert(Vanta.Config.Load("TreeTest") and selected:Get() == "child" and loaded == 1)
+        assert(not Vanta.Config.Load("Missing") and loaded == 1)
+        visible = false
+        Vanta.Step()
+        visible = true
+        Vanta.Step()
+        local changes = table.clone(visibility)
+        assert(#changes == 2 and changes[1] == false and changes[2] == true)
+        assert(Vanta.Config.Delete("TreeTest"))
+    end)
+    Vanta.Shutdown()
+    Vanta.Shutdown()
+    assert(unloaded == 1)
+end
+--#endregion
+
 return true

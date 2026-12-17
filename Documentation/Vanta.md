@@ -90,6 +90,32 @@ Use `Logo = "@Brand"` on a window or `Icon = "@Brand"` on controls and the water
 - Automatic rendering keeps the GUI mounted after a draw exception and retries on the next frame. Repeated failures slow retries to at most one per second. The UI can remain partially drawn until the failing operation succeeds. Manual `Step()` calls still propagate errors to the caller.
 - `GetRenderErrors()` returns a copy of the two most recent distinct automatic render tracebacks, newest first. The next `Start()` clears them. Console warnings are limited to two distinct errors per ten seconds.
 
+### Lifecycle callbacks
+
+Register once outside the draw function. Each registration returns a function that disconnects it. Vanta stores callbacks in Luau tables and clears them on shutdown.
+
+| Registration | When it runs |
+|---|---|
+| `Vanta.OnReady(function() ... end)` | After the first successful step, or immediately if already ready. Manual mode requires a step. |
+| `Vanta.OnUnload(function() ... end)` | Once before shutdown releases the UI. |
+| `Vanta.OnVisibilityChanged(function(visible, windowId) ... end)` | When an existing window opens, closes or disappears. The first draw establishes the initial state. Minimizing keeps the window visible. |
+| `Vanta.OnConfigLoaded(function(name) ... end)` | After a named profile loads successfully, including autoload. Register before Start to observe autoload. Lazy controls may apply their values on a later draw. |
+| `Vanta.OnThemeChanged(function(values) ... end)` | When SetTheme changes at least one value. Receives a shallow copy of the supplied options. Temporary Style overrides are excluded. |
+
+### Change timing
+
+`Debounce` waits for a quiet interval and delivers the latest value. `Throttle` emits immediately and delivers the latest pending value at the end of the interval. Use seconds. Both can be combined. On a widget they affect only the returned `.Changed` flag while mounted. Values and visuals always update immediately. A state subscription has its own timing that also covers programmatic changes.
+
+```lua
+local zoom = Vanta.State("Zoom", 70)
+local disconnect = zoom:Subscribe(function(value: number): ()
+    print(value)
+end, { Debounce = 0.2 })
+Vanta.OnUnload(disconnect)
+```
+
+Calling the disconnect function cancels pending delivery. Shutdown cancels pending timers. Keep subscription registration outside the render loop.
+
 ## Floating menus and visibility
 
 Declare floating menus at the top level of the draw callback, after the windows. A hidden window skips its own body. Each menu needs a unique ID.
@@ -243,7 +269,32 @@ Window pages, nested scroll areas and lists restore their scroll offsets when re
 
 ## Widget reference
 
-Common options include Text for display or search, Disabled, Tooltip, Width, Height and Order. Use Icon on captions and buttons. Use Description below any widget for longer help.
+Common options include Text for display or search, Disabled, Tooltip, Width, Height and Order. Use Icon on captions and buttons. Set Description for wrapped text under a control and Tooltip for hover help. Section descriptions appear inside the body.
+
+`VisibleWhen`, `DisabledWhen` and `DangerWhen` accept a boolean, a boolean state, a predicate or a map of required flag values. All entries in a map must match. Declare source controls first or pass explicit states. A hidden input retains its value and takes no layout space. Hidden tabs and sections skip their bodies. Static Disabled and Danger options still apply.
+
+```lua
+Vanta.Toggle("Editing", { Text = "Edit", Flag = "CanEdit", Default = true })
+Vanta.TreeView("Explorer", {
+    Flag = "Selection",
+    Default = "sky",
+    Items = {
+        { Id = "scene", Text = "Scene", Open = true, Children = {
+            { Id = "sky", Text = "Sky", Icon = "cloud" },
+        } },
+    },
+})
+Vanta.Slider("Light", {
+    Text = "Brightness",
+    Description = "Adjust the selected sky.",
+    Tooltip = "Range from 0 to 100",
+    DisabledWhen = { CanEdit = false },
+    VisibleWhen = { Selection = "sky" },
+    Throttle = 0.1,
+})
+```
+
+`TreeView` uses a nested array of `Vanta.TreeItem` records. Give each item a unique nonempty string Id without slashes. Optional fields are Text, Icon, Tooltip, Open, Disabled and Children. The arrow toggles expansion independently of selection. A disabled branch locks its descendants. Selection uses a string State or Default and can be saved in profiles. Expansion persists in the session. Use Height, RowHeight and Indent to size the tree. See Main → Extensions in the preview.
 
 | Function | Values and options |
 | --- | --- |

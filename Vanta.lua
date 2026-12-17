@@ -10,11 +10,21 @@ local Services = {
 
 type Options = { [string]: any }
 type Body = () -> ()
+export type Timing = { Debounce: number?, Throttle: number? }
+export type TreeItem = {
+    Id: string,
+    Text: string?,
+    Icon: (string | number)?,
+    Open: boolean?,
+    Disabled: boolean?,
+    Tooltip: string?,
+    Children: { TreeItem }?,
+}
 
 export type State<T> = {
     Get: (self: State<T>) -> T,
     Set: (self: State<T>, value: T) -> boolean,
-    Subscribe: (self: State<T>, callback: (T) -> ()) -> Body,
+    Subscribe: (self: State<T>, callback: (T) -> (), _timing: Timing?) -> Body,
 }
 
 export type Result = { Clicked: boolean, Changed: boolean, Hovered: boolean, Value: any, Instance: GuiObject }
@@ -265,6 +275,114 @@ local Black = Color3.new()
 local Input = Services.Input
 local Key = Enum.KeyCode
 
+--#region Lifecycle
+local Lifecycle = {}
+do
+    type Callback = (...any) -> ...any
+    local listeners: { [string]: { [Callback]: boolean } } = {}
+    local timers: { [thread]: boolean } = {}
+
+    local function listen(event: string, callback: Callback): Body
+        local group = listeners[event] or {}
+        listeners[event] = group
+        group[callback] = true
+        return function(): ()
+            group[callback] = nil
+        end
+    end
+
+    function Lifecycle.Emit(event: string, ...: any): ()
+        local group = listeners[event]
+        if not group then
+            return
+        end
+
+        for callback in table.clone(group) do
+            if group[callback] then
+                local ok, message = pcall(callback, ...)
+                if not ok then
+                    warn(`Vanta {event}: {message}`)
+                end
+            end
+        end
+    end
+
+    function Lifecycle.Clear(): ()
+        for _, group in listeners do
+            table.clear(group)
+        end
+        table.clear(listeners)
+        for timer in timers do
+            task.cancel(timer)
+        end
+        table.clear(timers)
+    end
+
+    function Lifecycle.Timed<T>(callback: (T) -> (), timing: Timing): ((T) -> (), Body)
+        local debounce = math.max(0, timing.Debounce or 0)
+        local throttle = math.max(0, timing.Throttle or 0)
+        local nextTime = 0
+        local pending: thread? = nil
+        local function cancel(): ()
+            local timer = pending
+            if timer and timers[timer] then
+                timers[timer] = nil
+                task.cancel(timer)
+            end
+            pending = nil
+        end
+
+        local function update(value: T): ()
+            cancel()
+            local delay = math.max(debounce, nextTime - os.clock())
+            local function deliver(): ()
+                if pending then
+                    timers[pending] = nil
+                    pending = nil
+                end
+                nextTime = os.clock() + throttle
+                callback(value)
+            end
+            if delay <= 0 then
+                deliver()
+            else
+                local timer = task.delay(delay, deliver)
+                pending = timer
+                timers[timer] = true
+            end
+        end
+        return update, cancel
+    end
+
+    function Vanta.OnReady(callback: Body): Body
+        if Execution.Ready then
+            local ok, message = pcall(callback :: Callback)
+            if not ok then
+                warn(`Vanta Ready: {message}`)
+            end
+            return function(): () end
+        end
+        return listen("Ready", callback)
+    end
+
+    function Vanta.OnUnload(callback: Body): Body
+        return listen("Unload", callback)
+    end
+
+    function Vanta.OnVisibilityChanged(callback: (boolean, string) -> ()): Body
+        return listen("Visibility", callback)
+    end
+
+    function Vanta.OnConfigLoaded(callback: (string) -> ()): Body
+        return listen("Config", callback)
+    end
+
+    function Vanta.OnThemeChanged(callback: (Options) -> ()): Body
+        return listen("Theme", callback)
+    end
+end
+--#endregion
+
 --#region Theme
 do
     local Faces: { [Enum.Font]: Font } = {}
@@ -337,8 +455,15 @@ do
     Theme = table.clone(Vanta.DefaultTheme) :: Options
 
     function Vanta.SetTheme(values: Options): ()
+        local changed = false
         for key, value in values do
-            Theme[key] = value
+            if Theme[key] ~= value then
+                Theme[key] = value
+                changed = true
+            end
+        end
+        if changed then
+            Lifecycle.Emit("Theme", table.clone(values))
         end
     end
 
@@ -364,7 +489,9 @@ do
     function Vanta.Style(values: Options, body: Body): ()
         local previous = Theme
         Theme = table.clone(if values.Danger then Utilities.DangerTheme(previous) else previous)
-        Vanta.SetTheme(values)
+        for key, value in values do
+            Theme[key] = value
+        end
         body()
         Theme = previous
     end
@@ -552,10 +679,18 @@ do
                 end
                 return true
             end,
-            Subscribe = function(self: State<T>, callback: (T) -> ()): Body
-                listeners[callback] = true
+            Subscribe = function(self: State<T>, callback: (T) -> (), _timing: Timing?): Body
+                local listener = callback
+                local cancel: Body? = nil
+                if _timing then
+                    listener, cancel = Lifecycle.Timed(callback, _timing)
+                end
+                listeners[listener] = true
                 return function(): ()
-                    listeners[callback] = nil
+                    listeners[listener] = nil
+                    if cancel then
+                        cancel()
+                    end
                 end
             end,
         }
@@ -576,6 +711,17 @@ do
 
     function Utilities.Result(node: Node, _value: any?): Result
         local data = node.Data
+        if data.Debounce or data.Throttle or data.Due then
+            local now = Execution.FrameTime
+            if data.Changed then
+                data.Due = math.max(now + (data.Debounce or 0), data.NextChange or 0)
+            end
+            data.Changed = data.Due ~= nil and now >= data.Due
+            if data.Changed then
+                data.Due = nil
+                data.NextChange = now + (data.Throttle or 0)
+            end
+        end
         local result = {
             Clicked = data.Clicked == true,
             Changed = data.Changed == true,
@@ -883,7 +1029,7 @@ do
             node.Data.Hover = false
             node.Data.Pressed = false
         end)
-        if node.Data.Hover and options.Tooltip and os.clock() - node.Data.Since > 0.38 then
+        if node.Data.Hover and not options.Disabled and options.Tooltip and os.clock() - node.Data.Since > 0.38 then
             Interface.Tooltip = { Node = node, Text = options.Tooltip }
         end
     end
@@ -1150,9 +1296,12 @@ do
 
     function Render.Scope(node: Node, body: Body): ()
         local previous = Interface.Parent
+        local disabled = Interface.Disabled
         Interface.Parent = node
+        Interface.Disabled = disabled or node.Data.Disabled
         body()
         Interface.Parent = previous
+        Interface.Disabled = disabled
     end
 
     function Render.Index(node: Node, options: Options): ()
@@ -1179,7 +1328,9 @@ do
         local parent: Node = Interface.Parent
         assert(parent and id ~= "" and not id:find("/", 1, true), "Expected a scope and a unique ID without /")
         local data = parent.Data
-        data.Order += 1
+        if not options.Hidden then
+            data.Order += 1
+        end
         local count = data.Columns or 1
         local share = 1 / count
         if data.Weights then
@@ -1187,19 +1338,47 @@ do
             for _, weight in data.Weights do
                 total += weight
             end
-            share = data.Weights[data.Order] / total
+            share = data.Weights[math.max(1, data.Order)] / total
         end
         local width = options.Width or data.ItemWidth or UDim.new(share, -data.Gap * (count - 1) * share)
         if type(width) == "number" then
             width = UDim.new(0, width)
         end
         local size = options.Height or height
+        local order = options.Order or data.Order
+        local host = parent
+        if options.Description and kind ~= "Section" and kind ~= "Tree" and kind ~= "Banner" then
+            host = Render.Node(parent, "Description:" .. kind .. ":" .. id, "Frame", {
+                Size = UDim2.new(width, UDim.new(0, 0)),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                LayoutOrder = order,
+                Visible = not options.Hidden,
+            })
+            Render.Layout(host, { Gap = 2 })
+            local hint = Render.Text(host, "Hint", options.Description, Offset(0, 0), Rect(1, 0, 0, 16), {
+                Color = Theme.Secondary,
+                Size = 13,
+                Wrap = true,
+            })
+            Render.Set(hint, "AutomaticSize", Enum.AutomaticSize.Y)
+            Render.Set(hint, "LayoutOrder", 1)
+            width = UDim.new(1, 0)
+            order = 0
+        end
         local node = Render.Node(parent, kind .. ":" .. id, _class or "Frame", {
             Size = UDim2.new(width, if typeof(size) == "UDim" then size else UDim.new(0, size)),
-            LayoutOrder = options.Order or data.Order,
+            LayoutOrder = order,
+            Visible = not options.Hidden,
             AutomaticSize = if size == 0 then Enum.AutomaticSize.Y else Enum.AutomaticSize.None,
             Interactable = not options.Disabled,
         })
+        if host ~= parent or node.Data.Described then
+            node.Data.Described = host ~= parent
+            if node.Object.Parent ~= host.Object then
+                node.Object.Parent = host.Object
+            end
+        end
+        node.Data.Debounce, node.Data.Throttle = options.Debounce, options.Throttle
         node.Data.Disabled = options.Disabled
         node.Data.Owner = Interface.Window
         node.Data.Kind = kind
@@ -1773,6 +1952,29 @@ do
     end
     type Binding = { State: any, Options: Options, Kind: string }
     local Bindings: { [string]: Binding } = {}
+    local flags: Options = {}
+
+    function Utilities.Matches(condition: any): boolean
+        if type(condition) == "function" then
+            return condition() == true
+        elseif type(condition) ~= "table" then
+            return condition == true
+        elseif type(condition.Get) == "function" then
+            return condition:Get() == true
+        end
+
+        for key, expected in condition do
+            local state = flags[key] or States[key]
+            if not state or state:Get() ~= expected then
+                return false
+            end
+        end
+        return true
+    end
+
+    function Utilities.TrackFlag(key: string, state: any): ()
+        flags[key] = state
+    end
     local Pending: Options = {}
     Config.Names = {} :: { string }
     Config.Autoload = ""
@@ -1801,6 +2003,8 @@ do
             assert(#raw == 2 and type(raw[1]) == "number" and type(raw[2]) == "number", "Invalid range")
             assert(raw[1] <= raw[2], "Invalid range order")
             return { Utilities.Round(raw[1], options), Utilities.Round(raw[2], options) }
+        elseif binding.Kind == "TreeView" then
+            assert(raw == "" or options.Keys[raw], "Unknown tree item")
         elseif options.Items then
             if options.Multi then
                 local result = {}
@@ -1942,7 +2146,11 @@ do
     end
 
     function Config.Load(name: string): (boolean, string?)
-        return Update(name, "Load")
+        local ok, message = Update(name, "Load")
+        if ok then
+            Lifecycle.Emit("Config", name)
+        end
+        return ok, message
     end
 
     function Config.Delete(name: string): (boolean, string?)
@@ -1966,6 +2174,7 @@ do
 
     function Utilities.ClearConfig(): ()
         table.clear(Bindings)
+        table.clear(flags)
         table.clear(Pending)
         Config.Names = {}
         Config.Autoload = ""
@@ -2002,6 +2211,9 @@ end
 do
     function Utilities.State(node: Node, options: Options, fallback: any): any
         local state = options.State or Vanta.State(node.Path, if options.Default == nil then fallback else options.Default)
+        if options.Flag and not Interface.Floating then
+            Utilities.TrackFlag(options.Flag, state)
+        end
         if options.Save ~= false and not Interface.Floating and node.Data.Kind ~= "Progress" then
             local key = options.Flag or StateIds[state] or node.Path
             Utilities.Bind(key, state, options, node.Data.Kind)
@@ -2099,7 +2311,9 @@ do
     function Vanta.Keybind(id: string, options: Options): Result
         local node = Render.Item(id, "Keybind", options, 28, "TextButton")
         local state = Utilities.State(node, options, Key.F)
-        if options.Toggle and not options.Disabled and not (Interface.Window and Interface.Window.Loading) then
+        local window = Interface.Window
+        local locked = options.Disabled or Interface.SkipIndex or (window and (window.Loading or window.Disabled))
+        if options.Toggle and not locked then
             Execution.Shortcuts[node.Path] = { Key = state, Toggle = options.Toggle, Window = Interface.Window }
         end
         Render.Caption(node, options, 0, math.max(40, #state:Get().Name * 8 + 22))
@@ -2412,13 +2626,19 @@ do
         if not popup then
             local tip = Interface.Tooltip
             if tip then
-                local size = Vector2.new(math.clamp(#tip.Text * 7 + 22, 70, 330), 32)
-                local point = Popup.Position(tip.Node, size)
-                local box = Render.Box(root, "Tooltip", Offset(point.X, point.Y), Offset(size.X, size.Y))
+                local width = math.min(math.clamp(#tip.Text * 7 + 22, 70, 330), math.max(40, root.Object.AbsoluteSize.X))
+                local box = Render.Node(root, "Tooltip", "Frame", { Interactable = false })
                 Render.Hud(box, tip.Node)
                 Render.Set(box, "ZIndex", 100002)
                 Render.Paint(box, Theme.Input, Theme.Radius, Theme.Border)
-                Render.Text(box, "Text", tip.Text, Offset(9, 0), Rect(1, -18, 1, 0))
+                local label = Render.Text(box, "Text", tip.Text, Offset(9, 6), Offset(width - 18, 20), {
+                    Wrap = true,
+                    Measure = true,
+                })
+                local size = Vector2.new(width, label.Object.Size.Y.Offset + 12)
+                local point = Popup.Position(tip.Node, size)
+                Render.Set(box, "Position", Offset(point.X, point.Y))
+                Render.Set(box, "Size", Offset(size.X, size.Y))
             end
             return
         end
@@ -3367,6 +3587,7 @@ do
         end
         window.Node = node
         window.Id = id
+        window.Disabled = options.Disabled
         window.Responsive = options.Responsive == true
         window.Font, window.Bold = Theme.Font, Theme.Bold
         window.Open = options.State or Vanta.State(node.Path, true)
@@ -3403,7 +3624,7 @@ do
         window.Loading = reveal < 1
         window.Transitioning = opacity < 1 or expansion < 1 or window.Loading
         window.EffectFPS = options.EffectFPS
-        Render.Set(node, "Interactable", visible and not window.Loading)
+        Render.Set(node, "Interactable", visible and not window.Loading and not options.Disabled)
         opacity *= reveal
         local point = Utilities.Clamp(window.Position or (viewport - window.Size) / 2, size)
         local shift = if window.Loading then 0 else 14 * (1 - opacity)
@@ -3669,6 +3890,82 @@ do
                 end
             end
         end
+    end
+
+    function Vanta.TreeView(id: string, options: Options): Result
+        local node = Render.Item(id, "TreeView", options, 180, "ScrollingFrame")
+        Render.Paint(node, Theme.Window, Theme.Radius, Theme.Border)
+        Render.Layout(node, { Gap = 2, Padding = 5 })
+        Render.Scroll(node)
+        Render.Set(node, "VerticalScrollBarInset", Enum.ScrollBarInset.Always)
+        Render.Set(node, "ScrollBarImageColor3", Theme.Accent)
+
+        local keys: { [string]: boolean } = {}
+        local function index(items: { TreeItem }): ()
+            for _, item in items do
+                local key = item.Id
+                assert(type(key) == "string" and key ~= "" and not key:find("/", 1, true), "Expected a tree ID without /")
+                assert(not keys[key], `Duplicate tree ID {key}`)
+                keys[key] = true
+                if item.Children then
+                    index(item.Children)
+                end
+            end
+        end
+        index(options.Items)
+        local binding = table.clone(options)
+        binding.Keys = keys
+        local state = Utilities.State(node, binding, "")
+        local selected = state:Get()
+        local order = 0
+        local function visit(items: { TreeItem }, depth: number, locked: boolean): ()
+            for _, item in items do
+                order += 1
+                local key = item.Id
+                local disabled = locked or item.Disabled == true
+                local children = item.Children
+                local branch = children and #children > 0
+                local indent = depth * (options.Indent or 16)
+                local row = Render.Node(node, "Row:" .. key, "Frame", {
+                    Size = Rect(1, 0, 0, options.RowHeight or 27),
+                    LayoutOrder = order,
+                    ClipsDescendants = true,
+                })
+                local button = Render.Box(row, "Select", Offset(indent + 22, 0), Rect(1, -indent - 22, 1, 0), "TextButton")
+                local style = {
+                    Text = item.Text or key,
+                    Icon = item.Icon or (if branch then "folder" else "file"),
+                    Tooltip = item.Tooltip,
+                    Disabled = disabled,
+                    Size = 14,
+                }
+                Render.Track(button, style)
+                Render.On(button, "Activated", function(): ()
+                    Utilities.Change(node, state, key)
+                end)
+                local active = selected == key
+                local fill = if active then Theme.Window:Lerp(Theme.Accent, 0.13) else Theme.Input
+                row.Data.CustomTransparency = true
+                Render.Paint(row, fill, Theme.Radius)
+                Render.Set(row, "BackgroundTransparency", if active or button.Data.Hover then 0 else 1)
+                Render.Caption(button, style, 2, 6, if active then Theme.Accent else Theme.Text)
+                if branch then
+                    local expanded = Vanta.State(row.Path .. ":Open", item.Open == true)
+                    local arrow = Render.Box(row, "Expand", Offset(indent, 0), Rect(0, 22, 1, 0), "TextButton")
+                    Render.Track(arrow, { Disabled = disabled })
+                    Render.On(arrow, "Activated", function(): ()
+                        expanded:Set(not expanded:Get())
+                    end)
+                    local icon = Render.Image(arrow, "Arrow", "chevron-right", Rect(0, 4, 0.5, -7), Offset(14, 14))
+                    Render.Set(icon, "Rotation", if expanded:Get() then 90 else 0, Theme.Hover)
+                    if expanded:Get() and children then
+                        visit(children, depth + 1, disabled)
+                    end
+                end
+            end
+        end
+        visit(options.Items, 0, options.Disabled == true)
+        return Utilities.Result(node, selected)
     end
 
     function Vanta.ListBox(id: string, options: Options): Result
@@ -4408,7 +4705,9 @@ do
 
     function Vanta.Console(id: string, options: Options): ()
         local log: Journal = options.Log
-        local node = Render.Item(id, "Console", { Width = options.Width, Disabled = options.Disabled }, 0)
+        local layout = table.clone(options)
+        layout.Height = nil
+        local node = Render.Item(id, "Console", layout, 0)
         Render.Layout(node, { Gap = 7 })
         Render.Scope(node, function(): ()
             local query = ""
@@ -4527,10 +4826,29 @@ do
         return ...
     end
 
-    -- Scope colors to a declaration, including children, while preserving the original return values.
+    local function Resolve(options: Options): Options
+        if options.VisibleWhen == nil and options.DisabledWhen == nil and options.DangerWhen == nil and not Interface.Disabled then
+            return options
+        end
+
+        local style = table.clone(options)
+        if options.VisibleWhen ~= nil and not Utilities.Matches(options.VisibleWhen) then
+            style.Hidden = true
+            style.Visible = false
+        end
+        if Interface.Disabled or style.Hidden or Utilities.Matches(options.DisabledWhen) then
+            style.Disabled = true
+        end
+        if Utilities.Matches(options.DangerWhen) then
+            style.Danger = true
+        end
+        style.VisibleWhen, style.DisabledWhen, style.DangerWhen = nil, nil, nil
+        return style
+    end
 
     local function Styled<A..., R...>(draw: (string, Options, A...) -> R...): (string, Options, A...) -> R...
         return function(id: string, options: Options, ...: A...): R...
+            options = Resolve(options)
             if not options.Danger or Theme.Danger then
                 return draw(id, options, ...)
             end
@@ -4541,7 +4859,27 @@ do
         end
     end
 
+    local function Scope<A...>(draw: (string, Options, A...) -> ()): (string, Options, A...) -> ()
+        return function(id: string, options: Options, ...: A...): ()
+            local style = Resolve(options)
+            if style.Hidden then
+                return
+            end
+
+            local disabled = Interface.Disabled
+            local previous = Theme
+            if style.Danger and not Theme.Danger then
+                Theme = Utilities.DangerTheme(previous)
+            end
+            Interface.Disabled = style.Disabled
+            draw(id, style, ...)
+            Interface.Disabled = disabled
+            Theme = previous
+        end
+    end
+
     function Vanta.Window(id: string, options: Options, body: Body): ()
+        options = Resolve(options)
         if not (options.Font or options.BoldFont or options.Danger) then
             Render.Window(id, options, body)
             return
@@ -4564,19 +4902,21 @@ do
     end
 
     Vanta.Watermark = Styled(Vanta.Watermark)
-    Vanta.Tab = Styled(Vanta.Tab)
-    Vanta.SubTab = Styled(Vanta.SubTab)
-    Vanta.Section = Styled(Vanta.Section)
-    Vanta.Tree = Styled(Vanta.Tree)
-    Vanta.Stack = Styled(Vanta.Stack)
-    Vanta.Scroll = Styled(Vanta.Scroll)
+    Vanta.Tab = Scope(Vanta.Tab)
+    Vanta.SubTab = Scope(Vanta.SubTab)
+    Vanta.Section = Scope(Vanta.Section)
+    Vanta.Tree = Scope(Vanta.Tree)
+    Vanta.Stack = Scope(Vanta.Stack)
+    Vanta.Scroll = Scope(Vanta.Scroll)
+    Vanta.Responsive = Scope(Vanta.Responsive)
+    Vanta.FloatingMenu = Scope(Vanta.FloatingMenu)
     Vanta.Banner = Styled(Vanta.Banner)
     Vanta.Button = Styled(Vanta.Button)
     Vanta.IconButton = Vanta.Button
     Vanta.Image = Styled(Vanta.Image)
     Vanta.AnimatedNumber = Styled(Vanta.AnimatedNumber)
     Vanta.Graph = Styled(Vanta.Graph)
-    Vanta.Console = Styled(Vanta.Console)
+    Vanta.Console = Scope(Vanta.Console)
     Vanta.Custom = Styled(Vanta.Custom)
     Vanta.Viewport = Styled(Vanta.Viewport)
     Vanta.Icon = Vanta.Image
@@ -4591,7 +4931,7 @@ do
     Vanta.Progress = Styled(Vanta.Progress)
     Vanta.Keybind = Styled(Vanta.Keybind)
     Vanta.Input = Styled(Vanta.Input)
-    Vanta.Search = Styled(Vanta.Search)
+    Vanta.TreeView = Styled(Vanta.TreeView)
     Vanta.Dropdown = Styled(Vanta.Dropdown)
     Vanta.ListBox = Styled(Vanta.ListBox)
     Vanta.Segmented = Styled(Vanta.Segmented)
@@ -4701,9 +5041,13 @@ do
     end
 
     function Vanta.Shutdown(): ()
-        if not Execution.Screen then
+        if not Execution.Screen or Execution.Closing then
             return
         end
+
+        Execution.Closing = true
+        Lifecycle.Emit("Unload")
+        Lifecycle.Clear()
 
         for _, connection in Execution.Connections do
             connection:Disconnect()
@@ -4751,7 +5095,7 @@ do
         -- Hidden and minimized windows skip their bodies, but their state bindings remain live.
         for path, shortcut in Execution.LastShortcuts do
             local window = shortcut.Window
-            if window and window.Node.Frame == Execution.Frame and window.BodyFrame ~= Execution.Frame then
+            if window and not window.Disabled and window.Node.Frame == Execution.Frame and window.BodyFrame ~= Execution.Frame then
                 Execution.Shortcuts[path] = shortcut
             end
         end
@@ -4775,6 +5119,27 @@ do
         if Execution.WatermarkScreen and Execution.HudFrame ~= Execution.Frame then
             Execution.WatermarkScreen:Destroy()
             Execution.WatermarkScreen = nil
+        end
+        local visibility = Execution.Visibility
+        for _, window in Interface.Windows do
+            local visible = window.WasVisible and Execution.Screen.Enabled
+            local lastVisible = visibility[window.Id]
+            visibility[window.Id] = visible
+            if lastVisible ~= nil and lastVisible ~= visible then
+                Lifecycle.Emit("Visibility", visible, window.Id)
+            end
+        end
+        for id, visible in visibility do
+            if not Nodes["/Window:" .. id] then
+                visibility[id] = nil
+                if visible then
+                    Lifecycle.Emit("Visibility", false, id)
+                end
+            end
+        end
+        if not Execution.Ready then
+            Execution.Ready = true
+            Lifecycle.Emit("Ready")
         end
     end
 
@@ -4866,6 +5231,7 @@ do
         Execution.Disposers = {}
         Execution.ScrollFrames = {}
         Execution.Cooldowns = {}
+        Execution.Visibility = {}
         Execution.Draw = draw
         Execution.Frame, Execution.Serial, Execution.Z = 0, 0, 0
         Execution.Shortcuts = {}

@@ -355,6 +355,27 @@ do
         end
     end
 
+    local Items: { Vanta.TreeItem } = {
+        {
+            Id = "studio",
+            Text = "Studio",
+            Open = true,
+            Children = {
+                { Id = "camera", Text = "Camera", Icon = "camera", Tooltip = "Camera and field of view" } :: Vanta.TreeItem,
+                {
+                    Id = "scene",
+                    Text = "Scene",
+                    Open = true,
+                    Children = {
+                        { Id = "sky", Text = "Sky", Icon = "cloud" },
+                        { Id = "light", Text = "Lighting", Icon = "sun" },
+                    },
+                },
+            },
+        },
+        { Id = "assets", Text = "Assets", Icon = "package", Disabled = true },
+    }
+
     function Preview.Extensions(): ()
         local playing = Vanta.State("Animate", true):Get()
         Vanta.Row("Examples", 2, function(): ()
@@ -369,6 +390,40 @@ do
                 Vanta.Description("Hint", "48 native frames created once on mount.")
             end)
         end)
+        Vanta.Responsive("Inspector", {}, function(): ()
+            Vanta.Section("Explorer", { Text = "Tree View", Icon = "folder-tree" }, function(): ()
+                Vanta.TreeView("Scene", { Items = Items, Flag = "PreviewItem", Default = "camera", Height = 188 })
+            end)
+            Vanta.Section("Conditions", { Text = "Conditions", Icon = "settings" }, function(): ()
+                Vanta.Toggle("Edit", {
+                    Text = "Enable Editing",
+                    Flag = "PreviewEditing",
+                    Default = true,
+                    Description = "Select Camera in the tree to show its controls.",
+                })
+                local zoom = Vanta.Slider("Lens", {
+                    Text = "Field of View",
+                    Default = 70,
+                    Min = 30,
+                    Max = 120,
+                    VisibleWhen = { PreviewItem = "camera" },
+                    DisabledWhen = { PreviewEditing = false },
+                    Tooltip = "The preview updates after you stop dragging the slider.",
+                    Debounce = 0.25,
+                })
+                local applied = Vanta.State("PreviewLens", zoom.Value)
+                if zoom.Changed then
+                    applied:Set(zoom.Value)
+                end
+                Vanta.Label("Value", {
+                    Text = `Last Applied FOV: {applied:Get()}°`,
+                    VisibleWhen = { PreviewItem = "camera" },
+                    DangerWhen = function(): boolean
+                        return applied:Get() > 100
+                    end,
+                })
+            end)
+        end)
     end
 end
 --#endregion
@@ -380,6 +435,12 @@ do
     local Fail = false
     Log:Write("Diagnostics ready", "Success")
     Log:Write("Resize the window to stack the panels.")
+    Vanta.OnVisibilityChanged(function(visible: boolean, id: string): ()
+        Log:Write(id .. (if visible then " opened" else " hidden"))
+    end)
+    Vanta.OnConfigLoaded(function(name: string): ()
+        Log:Write("Loaded " .. name, "Success")
+    end)
 
     function Preview.Diagnostics(): ()
         local now = os.clock()
