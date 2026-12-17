@@ -82,6 +82,30 @@ Use `Logo = "@Brand"` on a window or `Icon = "@Brand"` on controls and the water
 - Automatic rendering keeps the GUI mounted after a draw exception and retries on the next frame. Repeated failures slow retries to at most one per second. The UI can remain partially drawn until the failing operation succeeds. Manual `Step()` calls still propagate errors to the caller.
 - `GetRenderErrors()` returns a copy of the two most recent distinct automatic render tracebacks, newest first. The next `Start()` clears them. Console warnings are limited to two distinct errors per ten seconds.
 
+## Floating menus and visibility
+
+Declare floating menus at the top level of the draw callback, after the windows. A hidden window skips its own body. Each menu needs a unique ID.
+
+```luau
+local open = Vanta.State("MainOpen", true)
+Vanta.Start(function(): ()
+    Vanta.Window("Main", { State = open }, DrawMain)
+    Vanta.FloatingMenu("Tools", {
+        Title = "Quick Controls",
+        Icon = "sliders-horizontal",
+        Position = Vector2.new(24, 108),
+        Width = 240,
+        AlwaysVisible = true,
+    }, function(): ()
+        Vanta.Toggle("Open", { Text = "Show Main Window", State = open })
+    end)
+end)
+```
+
+`Vanta.IsWindowVisible("Main")` reports the last drawn open state while the main ScreenGui is enabled. Minimized windows still count as open. Use the window's boolean State to control it or pass Visible = false to suppress it without changing State.
+
+By default a menu follows the first window. Use Window to select a different owner by ID. AlwaysVisible keeps the menu interactive when the owner closes or the main ScreenGui is disabled. A menu's own Visible = false or false boolean State still hides it. Drag the title to reposition the menu or set Draggable = false. Position is the initial pixel offset. Height grows with content unless you set Scroll = "Vertical" and a pixel Height. See Preview → Windows → Show Floating Menu.
+
 ## Embedded components
 
 Open Main → Extensions in the preview to try both components. Use stable IDs inside a window, section or row.

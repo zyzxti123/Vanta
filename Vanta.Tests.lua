@@ -381,4 +381,40 @@ do
 end
 --#endregion
 
+--#region Floating Menus
+do
+    local open = Vanta.State("MainOpen", true)
+    local shown = true
+    local function draw(): ()
+        Vanta.Window("Main", { State = open, Loading = false }, function(): () end)
+        Vanta.FloatingMenu("Linked", {}, function(): () end)
+        Vanta.FloatingMenu("Tools", { AlwaysVisible = true, Visible = shown }, function(): ()
+            Vanta.Label("Text", { Text = "Quick Controls" })
+        end)
+    end
+
+    local screen = Vanta.Start(draw, { Manual = true })
+    Vanta.Step()
+    local panel = assert(screen:FindFirstChild("Float:Tools", true))
+    assert(Vanta.IsWindowVisible("Main") and screen:FindFirstChild("Float:Linked", true))
+    open:Set(false)
+    Vanta.Step()
+    assert(not Vanta.IsWindowVisible("Main") and not screen:FindFirstChild("Float:Linked", true))
+    assert(panel:IsDescendantOf(screen))
+    open:Set(true)
+    screen.Enabled = false
+    Vanta.Step()
+    local host = assert(panel:FindFirstAncestorOfClass("ScreenGui"))
+    assert(host ~= screen and not Vanta.IsWindowVisible("Main"))
+    screen.Enabled = true
+    Vanta.Step()
+    assert(panel:IsDescendantOf(screen) and not host.Parent and Vanta.IsWindowVisible("Main"))
+    shown = false
+    Vanta.Step()
+    assert(not panel.Parent)
+    Vanta.Shutdown()
+    assert(not Vanta.IsWindowVisible("Main"))
+end
+--#endregion
+
 return true

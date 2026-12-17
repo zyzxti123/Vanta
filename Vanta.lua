@@ -70,25 +70,17 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 ]]
     -- Each atlas stores name:x:y entries for 48 px tiles.
 
-    -- All nine sheets use the same tile order.
-    local Origins = {
-        771, 0, 0, 771, 771, 257, 257, 771, 771, 514, 514, 771, 820, 0, 771, 49, 49, 771, 0, 820, 820, 257, 771, 306,
-        306, 771, 257, 820, 820, 514, 771, 563, 563, 771, 514, 820, 869, 0, 820, 49, 771, 98, 98, 771, 49, 820,
-        0, 869, 869, 257, 820, 306, 771, 355, 355, 771, 306, 820, 257, 869, 869, 514, 820, 563, 771, 612, 612, 771,
-        563, 820, 514, 869, 918, 0, 869, 49, 820, 98, 771, 147, 147, 771, 98, 820, 49, 869, 0, 918, 918, 257,
-        869, 306, 820, 355, 771, 404, 404, 771, 355, 820, 306, 869, 257, 918, 918, 514, 869, 563, 820, 612, 771, 661,
-        661, 771, 612, 820, 563, 869, 514, 918, 967, 0, 918, 49, 869, 98, 820, 147, 771, 196, 196, 771, 147, 820,
-        98, 869, 49, 918, 0, 967, 967, 257, 918, 306, 869, 355, 820, 404, 771, 453, 453, 771, 404, 820, 355, 869,
-        306, 918, 257, 967, 967, 514, 918, 563, 869, 612, 820, 661, 771, 710, 710, 771, 661, 820, 612, 869, 563, 918,
-        514, 967, 967, 49, 918, 98, 869, 147, 820, 196, 196, 820, 147, 869, 98, 918, 49, 967, 967, 306, 918, 355,
-        869, 404, 820, 453, 453, 820, 404, 869, 355, 918, 306, 967, 967, 563, 918, 612, 869, 661, 820, 710, 771, 759,
-        710, 820, 661, 869, 612, 918, 563, 967, 967, 98, 918, 147, 869, 196, 196, 869, 147, 918, 98, 967, 967, 355,
-        918, 404, 869, 453, 453, 869, 404, 918, 355, 967, 967, 612, 918, 661, 869, 710, 820, 759, 771, 808, 710, 869,
-        661, 918, 612, 967, 967, 147, 918, 196, 196, 918, 147, 967, 967, 404, 918, 453, 453, 918, 404, 967, 967, 661,
-        918, 710, 869, 759, 820, 808, 771, 857, 710, 918, 661, 967, 967, 196, 196, 967, 967, 453, 453, 967, 967, 710,
-        918, 759, 869, 808, 820, 857, 771, 906, 710, 967, 967, 759, 918, 808, 869, 857, 820, 906, 771, 955, 967, 808,
-        918, 857, 869, 906, 820, 955, 967, 857, 918, 906, 869, 955, 967, 906, 918, 955, 967, 955,
-    }
+    local Coordinates = { 0, 49, 98, 147, 196, 257, 306, 355, 404, 453, 514, 563, 612, 661, 710, 759, 771, 808, 820, 857, 869, 906, 918, 955, 967 }
+    local Origins = {}
+    -- Each letter indexes one coordinate shared across all nine sheets.
+    for letter in ([[
+QAAQQFFQQKKQSAQBBQASSFQGGQFSSKQLLQKSUASBQCCQBSAUUFSGQHHQGSFUUKSLQMMQLSKUWAUBSCQDDQCSBUAWWFUGSHQIIQHS
+GUFWWKULSMQNNQMSLUKWYAWBUCSDQEEQDSCUBWAYYFWGUHSIQJJQISHUGWFYYKWLUMSNQOOQNSMULWKYYBWCUDSEESDUCWBYYGWH
+UISJJSIUHWGYYLWMUNSOQPOSNUMWLYYCWDUEEUDWCYYHWIUJJUIWHYYMWNUOSPQROUNWMYYDWEEWDYYIWJJWIYYNWOUPSRQTOWNY
+YEEYYJJYYOWPURSTQVOYYPWRUTSVQXYRWTUVSXYTWVUXYVWXYX
+]]):gmatch("%u") do
+        table.insert(Origins, Coordinates[string.byte(letter) - 64])
+    end
 
     local function RegisterAtlas(asset: number, entries: string): ()
         local index = 1
@@ -104,133 +96,133 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
     end
 
     RegisterAtlas(16898612629, [[
-        a-arrow-down Hup Blarge-small accessibility Btivity-square H air-vent Cplay alarm-check Glock-check Lminus
-        Loff Lplus K Fminus Fplus Fsmoke Bbum Bert-circle Foctagon Ftriangle Bign-center-horizontal Mvertical L
-        Fend-horizontal Jvertical Fhorizontal-distribute-center Ze-end Ze-start Qjustify-center Yend Ystart
-        Qspace-around Wbetween Fjustify Fleft Fright Fstart-horizontal Lvertical Fvertical-distribute-center Zend
-        Zstart Ojustify-center Wend Wstart Ospace-around Ubetween ambulance Bpersand Is anchor Bgry Bnoyed Btenna
-        Bvil aperture Bp-window-mac J Cle archive-restore Hx G Bea-chart Bmchair Brow-big-down-dash N Jleft-dash N
-        Jright-dash O Jup-dash L Fdown-0-1 K1-0 Ka-z Kcircle Kfrom-line Kleft-from-circle Psquare O Knarrow-wide
-        Kright-from-circle Qsquare P Ksquare Kto-dot Nline Kup Kwide-narrow Kz-a J Fleft-circle Kfrom-line Kright
-        Ksquare Kto-line J Fright-circle Lfrom-line Lleft Lsquare Lto-line K Fup-0-1 I1-0 Ia-z Icircle Idown
-        Ifrom-dot Nline Ileft-from-circle Nsquare M Inarrow-wide Iright-from-circle Osquare N Isquare Ito-line
-        Iwide-narrow Iz-a H Es-up-from-line asterisk at-sign Bom audio-lines Fwaveform award axe Bis-3d baby Bckpack
-        Bdge-alert Fcent Gheck Fdollar-sign Feuro Fhelp Findian-rupee Hfo Fjapanese-yen Fminus Fpercent Glus
-        Gound-sterling Frussian-ruble Fswiss-franc Fx E Bggage-claim Bn Cana Cknote Br-chart-2 J3 J4 Jbig
-        Jhorizontal-big T I Ccode Bseline Bth Ctery-charging Hfull Hlow Hmedium Hwarning G beaker Cn-off D Bd-double
-        Dsingle
+a-arrow-down Hup Blarge-small accessibility Btivity-square H air-vent Cplay alarm-check Glock-check Lminus
+Loff Lplus K Fminus Fplus Fsmoke Bbum Bert-circle Foctagon Ftriangle Bign-center-horizontal Mvertical L
+Fend-horizontal Jvertical Fhorizontal-distribute-center Ze-end Ze-start Qjustify-center Yend Ystart
+Qspace-around Wbetween Fjustify Fleft Fright Fstart-horizontal Lvertical Fvertical-distribute-center Zend
+Zstart Ojustify-center Wend Wstart Ospace-around Ubetween ambulance Bpersand Is anchor Bgry Bnoyed Btenna
+Bvil aperture Bp-window-mac J Cle archive-restore Hx G Bea-chart Bmchair Brow-big-down-dash N Jleft-dash N
+Jright-dash O Jup-dash L Fdown-0-1 K1-0 Ka-z Kcircle Kfrom-line Kleft-from-circle Psquare O Knarrow-wide
+Kright-from-circle Qsquare P Ksquare Kto-dot Nline Kup Kwide-narrow Kz-a J Fleft-circle Kfrom-line Kright
+Ksquare Kto-line J Fright-circle Lfrom-line Lleft Lsquare Lto-line K Fup-0-1 I1-0 Ia-z Icircle Idown
+Ifrom-dot Nline Ileft-from-circle Nsquare M Inarrow-wide Iright-from-circle Osquare N Isquare Ito-line
+Iwide-narrow Iz-a H Es-up-from-line asterisk at-sign Bom audio-lines Fwaveform award axe Bis-3d baby Bckpack
+Bdge-alert Fcent Gheck Fdollar-sign Feuro Fhelp Findian-rupee Hfo Fjapanese-yen Fminus Fpercent Glus
+Gound-sterling Frussian-ruble Fswiss-franc Fx E Bggage-claim Bn Cana Cknote Br-chart-2 J3 J4 Jbig
+Jhorizontal-big T I Ccode Bseline Bth Ctery-charging Hfull Hlow Hmedium Hwarning G beaker Cn-off D Bd-double
+Dsingle
     ]])
     RegisterAtlas(16898612819, [[
-        bed Bef Cr-off D Bll-dot Eelectric Eminus Eoff Eplus Ering D Btween-horizontal-end Sstart Hvertical-end
-        Qstart bike Bnary Bohazard Brd Btcoin blend Binds Bocks Buetooth-connected Joff Jsearching I bold Ct Bmb Bne
-        Bok-a Fudio Echeck Fopy Edashed Fown Eheadphones Hrt Eimage Ekey Elock Emarked Finus Eopen-check Jtext I
-        Eplus Etext Fype Eup-2 G Fser Ex D Dmark-check Iminus Iplus Ix H Cm-box Bt-message-square C Bx-select C Ces
-        braces Dkets Cin-circuit Gog E Bick-wall Cefcase-business Jmedical I Cng-to-front Bush bug-off Dplay C
-        Bilding-2 H Bs-front C cable-car E Bke-slice D Blculator Cendar-check-2 N Jlock Idays Ifold Iheart Iminus-2 N
-        Ioff Iplus-2 M Irange Isearch Ix-2 J H Bmera-off F Bndlestick-chart Dy-cane Foff E Cnabis Bptions-off H
-        Br-front Dtaxi-front C Cavan Crot Bse-lower Esensitive Eupper Csette-tape Ct Dle Bt cctv check-check Gircle-2
-        L Fsquare-2 L E Cf-hat Crry Cvron-down-circle Msquare L Hfirst Hlast Ieft-circle Msquare L Hright-circle
-        Nsquare M Hup-circle Ksquare J Gs-down-up M Ileft-right M Iright-left N Iup-down K Brome Burch cigarette-off
-        I Brcle-alert Hrrow-down Mleft Mout-down-left Vright Qup-left Tright Mright Mup Gcheck-big L Jvron-down Oleft
-        Oright
+bed Bef Cr-off D Bll-dot Eelectric Eminus Eoff Eplus Ering D Btween-horizontal-end Sstart Hvertical-end
+Qstart bike Bnary Bohazard Brd Btcoin blend Binds Bocks Buetooth-connected Joff Jsearching I bold Ct Bmb Bne
+Bok-a Fudio Echeck Fopy Edashed Fown Eheadphones Hrt Eimage Ekey Elock Emarked Finus Eopen-check Jtext I
+Eplus Etext Fype Eup-2 G Fser Ex D Dmark-check Iminus Iplus Ix H Cm-box Bt-message-square C Bx-select C Ces
+braces Dkets Cin-circuit Gog E Bick-wall Cefcase-business Jmedical I Cng-to-front Bush bug-off Dplay C
+Bilding-2 H Bs-front C cable-car E Bke-slice D Blculator Cendar-check-2 N Jlock Idays Ifold Iheart Iminus-2 N
+Ioff Iplus-2 M Irange Isearch Ix-2 J H Bmera-off F Bndlestick-chart Dy-cane Foff E Cnabis Bptions-off H
+Br-front Dtaxi-front C Cavan Crot Bse-lower Esensitive Eupper Csette-tape Ct Dle Bt cctv check-check Gircle-2
+L Fsquare-2 L E Cf-hat Crry Cvron-down-circle Msquare L Hfirst Hlast Ieft-circle Msquare L Hright-circle
+Nsquare M Hup-circle Ksquare J Gs-down-up M Ileft-right M Iright-left N Iup-down K Brome Burch cigarette-off
+I Brcle-alert Hrrow-down Mleft Mout-down-left Vright Qup-left Tright Mright Mup Gcheck-big L Jvron-down Oleft
+Oright
     ]])
     RegisterAtlas(16898613044, [[
-        circle-chevron-up Gdashed Hivide Hollar-sign It-dashed J Gellipsis Hqual Gfading-plus Ggauge Ghelp Gminus
-        Goff Gparking-off N Iuse Hercent Hlay Ius Hower Gslash-2 L Htop Guser-round K Gx F Duit-board Btrus
-        clapperboard Bipboard-check Kopy Jedit Jlist Jminus Jpaste Ken-line M Klus Jsignature Jtype Jx I Bock-1 G0 G1
-        G2 F2 F3 F4 F5 F6 F7 F8 F9 E Cud-cog Fdownload Grizzle Ffog Fhail Flightning Fmoon-rain J Foff Frain-wind J
-        Fsnow Gun-rain I Fupload E Ey Cver Bub code-2 Exml D Dpen Dsandbox Bffee Bg Bins Blumns-2 H3 H4 G Bmbine
-        Cmand Cpass Donent Duter Bncierge-bell Ce Cstruction Ctact-2 Hround G Einer Drast Bokie Eng-pot Bpy-check
-        Eminus Eplus Eslash Ex D Dleft Dright Brner-down-left Lright Gleft-down Lup Gright-down Mup Gup-left Jright
-        cpu creative-commons Cdit-card Boissant Cp Css Ehair Cwn cuboid Bp-soda Brrency cylinder database-backup Izap
-        H delete Bssert diameter Dond-percent G Bce-1 E2 E3 E4 E5 E6 Ds Bff Bsc-2 E3 Ealbum D Bvide-circle Gsquare F
-        dna-off C dock Bg Bllar-sign Bnut Bor-closed Eopen Bt Bwnload-cloud H drafting-compass Cma Bibbble Cll Boplet
-        Gs Bum Dstick dumbbell ear-off C
+circle-chevron-up Gdashed Hivide Hollar-sign It-dashed J Gellipsis Hqual Gfading-plus Ggauge Ghelp Gminus
+Goff Gparking-off N Iuse Hercent Hlay Ius Hower Gslash-2 L Htop Guser-round K Gx F Duit-board Btrus
+clapperboard Bipboard-check Kopy Jedit Jlist Jminus Jpaste Ken-line M Klus Jsignature Jtype Jx I Bock-1 G0 G1
+G2 F2 F3 F4 F5 F6 F7 F8 F9 E Cud-cog Fdownload Grizzle Ffog Fhail Flightning Fmoon-rain J Foff Frain-wind J
+Fsnow Gun-rain I Fupload E Ey Cver Bub code-2 Exml D Dpen Dsandbox Bffee Bg Bins Blumns-2 H3 H4 G Bmbine
+Cmand Cpass Donent Duter Bncierge-bell Ce Cstruction Ctact-2 Hround G Einer Drast Bokie Eng-pot Bpy-check
+Eminus Eplus Eslash Ex D Dleft Dright Brner-down-left Lright Gleft-down Lup Gright-down Mup Gup-left Jright
+cpu creative-commons Cdit-card Boissant Cp Css Ehair Cwn cuboid Bp-soda Brrency cylinder database-backup Izap
+H delete Bssert diameter Dond-percent G Bce-1 E2 E3 E4 E5 E6 Ds Bff Bsc-2 E3 Ealbum D Bvide-circle Gsquare F
+dna-off C dock Bg Bllar-sign Bnut Bor-closed Eopen Bt Bwnload-cloud H drafting-compass Cma Bibbble Cll Boplet
+Gs Bum Dstick dumbbell ear-off C
     ]])
     RegisterAtlas(16898613353, [[
-        earth-lock E eclipse egg-fried Doff C ellipsis-vertical H equal-not E eraser euro expand Bternal-link eye-off
-        C facebook Ctory Bn Bst-forward feather Bnce Brris-wheel figma Ble-archive Fudio-2 J Fxis-3d Ebadge-2 J
-        Gr-chart-2 N Fox Echeck-2 J Flock Fode-2 I Gg Ediff Ggit Fown Eedit Eheart Eimage Fnput Ejson-2 I Ekey-2 H
-        Eline-chart Fock-2 I Eminus-2 J Fusic Eoutput Epen-line H Fie-chart Flus-2 I Equestion Escan Fearch-2 K
-        Fignature Fliders Fpreadsheet Ftack Fymlink Eterminal Gxt Fype-2 I Eup Evideo-2 J Folume-2 K Ewarning Ex-2 F
-        D Ds Cm Cter-x F Bngerprint Bre-extinguisher Bsh-off Esymbol D flag-off Etriangle-left Nright D Cme-kindling
-        E Cshlight-off J Dk-conical-off M Fround Bip-horizontal-2 O Evertical-2 M Bower-2 F focus Bld-horizontal
-        Evertical Der-archive Gcheck Hlock Jsed Hog Gdot Iwn Gedit Ggit-2 J Gheart Ginput Gkanban Hey Glock Gminus
-        Gopen-dot K Hutput Gpen Hlus Groot Gsearch-2 M Hymlink Inc Gtree Gup Gx F Fs Botprints Brklift Cm-input Cward
-        frame Er Bown fuel Bllscreen Bnction-square gallery-horizontal-end R Hthumbnails Hvertical-end P Bmepad-2 G
-        Bntt-chart-square K Buge-circle E Bvel gem ghost gift Bt-branch-plus J Dcommit-horizontal Kvertical
-        Gpare-arrows K
+earth-lock E eclipse egg-fried Doff C ellipsis-vertical H equal-not E eraser euro expand Bternal-link eye-off
+C facebook Ctory Bn Bst-forward feather Bnce Brris-wheel figma Ble-archive Fudio-2 J Fxis-3d Ebadge-2 J
+Gr-chart-2 N Fox Echeck-2 J Flock Fode-2 I Gg Ediff Ggit Fown Eedit Eheart Eimage Fnput Ejson-2 I Ekey-2 H
+Eline-chart Fock-2 I Eminus-2 J Fusic Eoutput Epen-line H Fie-chart Flus-2 I Equestion Escan Fearch-2 K
+Fignature Fliders Fpreadsheet Ftack Fymlink Eterminal Gxt Fype-2 I Eup Evideo-2 J Folume-2 K Ewarning Ex-2 F
+D Ds Cm Cter-x F Bngerprint Bre-extinguisher Bsh-off Esymbol D flag-off Etriangle-left Nright D Cme-kindling
+E Cshlight-off J Dk-conical-off M Fround Bip-horizontal-2 O Evertical-2 M Bower-2 F focus Bld-horizontal
+Evertical Der-archive Gcheck Hlock Jsed Hog Gdot Iwn Gedit Ggit-2 J Gheart Ginput Gkanban Hey Glock Gminus
+Gopen-dot K Hutput Gpen Hlus Groot Gsearch-2 M Hymlink Inc Gtree Gup Gx F Fs Botprints Brklift Cm-input Cward
+frame Er Bown fuel Bllscreen Bnction-square gallery-horizontal-end R Hthumbnails Hvertical-end P Bmepad-2 G
+Bntt-chart-square K Buge-circle E Bvel gem ghost gift Bt-branch-plus J Dcommit-horizontal Kvertical
+Gpare-arrows K
     ]])
     RegisterAtlas(16898613509, [[
-        git-fork Dgraph Dmerge Dpull-request-arrow Qclosed Rreate-arrow W Qdraft P Chub Clab glass-water Ees Bobe-2
-        Flock E goal grab Cduation-cap Cpe Bid-2x2 E3x3 Cp-horizontal Evertical D Boup guitar ham Cmer Bnd-coins
-        Eheart Glping Emetal Eplatter D Dshake Brd-drive-download Kupload J Ehat Bsh Bze hdmi-port heading-1 H2 H3 H4
-        H5 H6 G Dphones Dset Crt-crack Fhandshake Foff Fpulse E Cter Blp-circle Ding-hand Bxagon highlighter Bstory
-        home Bp-off C Bspital Btel Burglass ice-cream-2 Jbowl Jcone I image-down Fminus Foff Fplus Fup E Es Bport
-        inbox Bdent-decrease Gincrease F Cian-rupee Bfinity Co Bspection-panel Ctagram italic Beration-ccw Kw
-        japanese-yen joystick kanban-square-dashed M F key-round Dsquare C Cboard-music H lamp-ceiling Edesk Efloor
-        Ewall-down Jup D Bnd-plot Dmark Cguages Bptop-2 Gminimal F Bsso-select E Bugh Byers-2 G3 F Cout-dashboard
-        Ggrid Glist Gpanel-left Mtop Gtemplate F leaf Dy-green library-big Hsquare G Bfe-buoy Bgature Chtbulb-off I
-        Bne-chart Ck-2-off F D Dedin Bst-checks Follapse Eend Efilter Eminus Fusic Eordered Eplus Erestart Estart
-        Etodo Free Evideo Ex D loader-2 Gcircle F Bcate-fixed Goff F Ck-keyhole-open L Eopen D Bg-in Dout Bllipop
-        luggage m-square magnet Bil-check Eminus
+git-fork Dgraph Dmerge Dpull-request-arrow Qclosed Rreate-arrow W Qdraft P Chub Clab glass-water Ees Bobe-2
+Flock E goal grab Cduation-cap Cpe Bid-2x2 E3x3 Cp-horizontal Evertical D Boup guitar ham Cmer Bnd-coins
+Eheart Glping Emetal Eplatter D Dshake Brd-drive-download Kupload J Ehat Bsh Bze hdmi-port heading-1 H2 H3 H4
+H5 H6 G Dphones Dset Crt-crack Fhandshake Foff Fpulse E Cter Blp-circle Ding-hand Bxagon highlighter Bstory
+home Bp-off C Bspital Btel Burglass ice-cream-2 Jbowl Jcone I image-down Fminus Foff Fplus Fup E Es Bport
+inbox Bdent-decrease Gincrease F Cian-rupee Bfinity Co Bspection-panel Ctagram italic Beration-ccw Kw
+japanese-yen joystick kanban-square-dashed M F key-round Dsquare C Cboard-music H lamp-ceiling Edesk Efloor
+Ewall-down Jup D Bnd-plot Dmark Cguages Bptop-2 Gminimal F Bsso-select E Bugh Byers-2 G3 F Cout-dashboard
+Ggrid Glist Gpanel-left Mtop Gtemplate F leaf Dy-green library-big Hsquare G Bfe-buoy Bgature Chtbulb-off I
+Bne-chart Ck-2-off F D Dedin Bst-checks Follapse Eend Efilter Eminus Fusic Eordered Eplus Erestart Estart
+Etodo Free Evideo Ex D loader-2 Gcircle F Bcate-fixed Goff F Ck-keyhole-open L Eopen D Bg-in Dout Bllipop
+luggage m-square magnet Bil-check Eminus
     ]])
     RegisterAtlas(16898613613, [[
-        mail-open Eplus Equestion Esearch Ewarning Ex D Dbox Ds Bp-pin-off G Gned C Brtini Bximize-2 H medal
-        Bgaphone-off I Bh Bmory-stick Bnu-square D Brge Bssage-circle-code Odashed Oheart Omore Ooff Oplus Oquestion
-        Oreply Owarning Ox N Hsquare-code Odashed Piff Pot Oheart Omore Ooff Oplus Oquote Oreply Oshare Otext
-        Owarning Ox N Gs-square mic-2 Doff Dvocal C Croscope Ewave Blestone Ck-off D Bnimize-2 H Cus-circle Fsquare E
-        monitor-check Hdot Jwn Hoff Hpause Ilay Hsmartphone Ipeaker Itop Hup Hx G Bon-star D Bre-horizontal Evertical
-        Buntain-snow H Cse-pointer-2 Nclick Nsquare-dashed T M E Bve-3d Ediagonal-2 M Fown-left Jright I Ehorizontal
-        Eleft Eright Eup-left Hright G Evertical D music-2 F3 F4 E navigation-2-off L Koff J network Bwspaper nfc
-        notebook-pen Itabs Jext H Dpad-text-dashed L nut-off C octagon-alert Hpause Hx G option orbit outdent
-        package-2 Hcheck Hminus Hopen Hplus Hsearch Hx G Bint-bucket Froller Ebrush-2 J Blette Cmtree
-        Bnel-bottom-close Mdashed Minactive Mopen L Fleft-close Kdashed Kinactive Kopen J Fright-close Ldashed
-        Linactive Lopen K Ftop-close Jdashed Jinactive Jopen I Es-left-bottom Gright-bottom Gtop-left Bperclip
-        Brentheses Cking-circle-off N Hmeter Hsquare-off N Cty-popper Buse-circle
+mail-open Eplus Equestion Esearch Ewarning Ex D Dbox Ds Bp-pin-off G Gned C Brtini Bximize-2 H medal
+Bgaphone-off I Bh Bmory-stick Bnu-square D Brge Bssage-circle-code Odashed Oheart Omore Ooff Oplus Oquestion
+Oreply Owarning Ox N Hsquare-code Odashed Piff Pot Oheart Omore Ooff Oplus Oquote Oreply Oshare Otext
+Owarning Ox N Gs-square mic-2 Doff Dvocal C Croscope Ewave Blestone Ck-off D Bnimize-2 H Cus-circle Fsquare E
+monitor-check Hdot Jwn Hoff Hpause Ilay Hsmartphone Ipeaker Itop Hup Hx G Bon-star D Bre-horizontal Evertical
+Buntain-snow H Cse-pointer-2 Nclick Nsquare-dashed T M E Bve-3d Ediagonal-2 M Fown-left Jright I Ehorizontal
+Eleft Eright Eup-left Hright G Evertical D music-2 F3 F4 E navigation-2-off L Koff J network Bwspaper nfc
+notebook-pen Itabs Jext H Dpad-text-dashed L nut-off C octagon-alert Hpause Hx G option orbit outdent
+package-2 Hcheck Hminus Hopen Hplus Hsearch Hx G Bint-bucket Froller Ebrush-2 J Blette Cmtree
+Bnel-bottom-close Mdashed Minactive Mopen L Fleft-close Kdashed Kinactive Kopen J Fright-close Ldashed
+Linactive Lopen K Ftop-close Jdashed Jinactive Jopen I Es-left-bottom Gright-bottom Gtop-left Bperclip
+Brentheses Cking-circle-off N Hmeter Hsquare-off N Cty-popper Buse-circle
     ]])
     RegisterAtlas(16898613699, [[
-        pause-octagon E Bw-print pc-case pen-line Dsquare Dtool C Ccil-line Gruler F Ctagon Brcent-circle Hdiamond
-        Hsquare G Cson-standing phone-call Fforwarded Fincoming Fmissed Foff Gutgoing E pi-square B Bano Bckaxe
-        Cture-in-picture-2 R Be-chart Bggy-bank Blcrow-square G Cl Bn-off C Bpette Bzza plane-landing Ftakeoff E
-        Cy-circle Esquare D Bug-2 Ezap-2 H D Cs-circle Esquare D pocket-knife F Bdcast Binter-off G Bpcorn Csicle
-        Bund-sterling Bwer-circle Foff Fsquare E presentation Binter Bojector Cportions puzzle pyramid qr-code quote
-        rabbit Bdar Ciation Dcal Do-receiver Ftower E Dus Bil-symbol Cnbow Bt Cio receipt-cent Heuro Hindian-rupee
-        Hjapanese-yen Hpound-sterling Hrussian-ruble Hswiss-franc Htext G Ctangle-ellipsis Jhorizontal Jvertical
-        Cycle Bdo-2 Edot D Bfresh-ccw-dot K Iw-off J Digerator Bgex Bmove-formatting Bpeat-1 G2 F Clace-all G Dy-all
-        E Bwind ribbon rocket Ding-chair Bller-coaster Btate-3d Gccw-square J Hw-square I Bute-off E Er Bws-2 E3 E4 D
-        rss ruler Bssian-ruble sailboat Blad Bndwich Btellite-dish I Bve-all D scale-3d E Ding Cn-barcode Eeye Eface
-        Eline Esearch Etext D Ctter-chart Bhool-2 F Bissors-line-dashed Isquare-dashed-bottom O H Breen-share-off L
-        Coll-text F search-check Hode Gslash Gx F Bnd-horizontal Eto-back D Bparator-horizontal Jvertical Brver-cog
-        Hrash Goff
+pause-octagon E Bw-print pc-case pen-line Dsquare Dtool C Ccil-line Gruler F Ctagon Brcent-circle Hdiamond
+Hsquare G Cson-standing phone-call Fforwarded Fincoming Fmissed Foff Gutgoing E pi-square B Bano Bckaxe
+Cture-in-picture-2 R Be-chart Bggy-bank Blcrow-square G Cl Bn-off C Bpette Bzza plane-landing Ftakeoff E
+Cy-circle Esquare D Bug-2 Ezap-2 H D Cs-circle Esquare D pocket-knife F Bdcast Binter-off G Bpcorn Csicle
+Bund-sterling Bwer-circle Foff Fsquare E presentation Binter Bojector Cportions puzzle pyramid qr-code quote
+rabbit Bdar Ciation Dcal Do-receiver Ftower E Dus Bil-symbol Cnbow Bt Cio receipt-cent Heuro Hindian-rupee
+Hjapanese-yen Hpound-sterling Hrussian-ruble Hswiss-franc Htext G Ctangle-ellipsis Jhorizontal Jvertical
+Cycle Bdo-2 Edot D Bfresh-ccw-dot K Iw-off J Digerator Bgex Bmove-formatting Bpeat-1 G2 F Clace-all G Dy-all
+E Bwind ribbon rocket Ding-chair Bller-coaster Btate-3d Gccw-square J Hw-square I Bute-off E Er Bws-2 E3 E4 D
+rss ruler Bssian-ruble sailboat Blad Bndwich Btellite-dish I Bve-all D scale-3d E Ding Cn-barcode Eeye Eface
+Eline Esearch Etext D Ctter-chart Bhool-2 F Bissors-line-dashed Isquare-dashed-bottom O H Breen-share-off L
+Coll-text F search-check Hode Gslash Gx F Bnd-horizontal Eto-back D Bparator-horizontal Jvertical Brver-cog
+Hrash Goff
     ]])
     RegisterAtlas(16898613777, [[
-        server Bttings-2 H shapes Cre-2 E Beet Cll Bield-alert Gban Gcheck Gellipsis Ghalf Gminus Goff Gplus
-        Gquestion Gx F Cp-wheel D Crt Bopping-bag Ksket Icart Cvel Cwer-head Brink Cub Buffle sigma-square E
-        Cnal-high Glow Gmedium Gzero F Dpost-big H Bren skip-back Eforward Bull slack Csh Bice Cders-horizontal
-        Hvertical G smartphone-charging Knfc J Bile-plus E snail Bowflake sofa Bup space Cde Crkle Gs Beaker Cech
-        Cll-check-2 K Bline Dt-square-horizontal Mvertical E Bray-can Cout square-activity Hrrow-down-left Rright Q
-        Mleft Mout-down-left Vright Qup-left Tright Mright Mup-left Pright O Hsterisk Gbottom-dashed-scissors
-        Gcheck-big L Jvron-down Oleft Oright Oup Hode Gdashed-bottom-code T Nkanban Nmouse-pointer Hivide Hot Gequal
-        Gfunction Ggantt-chart Gkanban Glibrary Gm Henu Hinus House-pointer Gparking-off N Hen Ircent Hi Ilcrow Hlay
-        Ius Hower Gradical Gscissors Higma Hlash Hplit-horizontal Mvertical Htack Gterminal Guser-round K Gx F Circle
-        Erel stamp Cr-half Eoff D Bep-back Eforward Cthoscope Bicker Ey-note Bop-circle Cre Bretch-horizontal
-        Hvertical Cikethrough subscript Ctitles Bn-dim Dmedium Eoon Dsnow C Crise Cset Bperscript swatch-book
-        Biss-franc Ctch-camera Bord Es syringe table-2 Fcells-merge Lsplit Golumns-split Fproperties Frows-split E
-        Et-smartphone F Fs Bg Cs Blly-1
+server Bttings-2 H shapes Cre-2 E Beet Cll Bield-alert Gban Gcheck Gellipsis Ghalf Gminus Goff Gplus
+Gquestion Gx F Cp-wheel D Crt Bopping-bag Ksket Icart Cvel Cwer-head Brink Cub Buffle sigma-square E
+Cnal-high Glow Gmedium Gzero F Dpost-big H Bren skip-back Eforward Bull slack Csh Bice Cders-horizontal
+Hvertical G smartphone-charging Knfc J Bile-plus E snail Bowflake sofa Bup space Cde Crkle Gs Beaker Cech
+Cll-check-2 K Bline Dt-square-horizontal Mvertical E Bray-can Cout square-activity Hrrow-down-left Rright Q
+Mleft Mout-down-left Vright Qup-left Tright Mright Mup-left Pright O Hsterisk Gbottom-dashed-scissors
+Gcheck-big L Jvron-down Oleft Oright Oup Hode Gdashed-bottom-code T Nkanban Nmouse-pointer Hivide Hot Gequal
+Gfunction Ggantt-chart Gkanban Glibrary Gm Henu Hinus House-pointer Gparking-off N Hen Ircent Hi Ilcrow Hlay
+Ius Hower Gradical Gscissors Higma Hlash Hplit-horizontal Mvertical Htack Gterminal Guser-round K Gx F Circle
+Erel stamp Cr-half Eoff D Bep-back Eforward Cthoscope Bicker Ey-note Bop-circle Cre Bretch-horizontal
+Hvertical Cikethrough subscript Ctitles Bn-dim Dmedium Eoon Dsnow C Crise Cset Bperscript swatch-book
+Biss-franc Ctch-camera Bord Es syringe table-2 Fcells-merge Lsplit Golumns-split Fproperties Frows-split E
+Et-smartphone F Fs Bg Cs Blly-1
     ]])
     RegisterAtlas(16898613869, [[
-        tally-2 F3 F4 F5 Bngent Brget telescope Bnt-tree D Brminal-square H Bst-tube-2 Jdiagonal I Is
-        Bxt-cursor-input K Equote Esearch Glect D theater Crmometer-snowflake Mun K Bumbs-down Gup ticket-check
-        Gminus Gpercent Hlus Gslash Gx F Bmer-off Freset E toggle-left Gright Brnado Cus Buchpad-off H Bwer-control
-        By-brick tractor Cffic-cone Cin-front-tunnel K Ftrack Cm-front Csh-2 E Bee-deciduous Epalm Fine Ds Cllo
-        Cnding-down Iup Biangle-alert Iright H Bophy Buck turtle tv-2 B twitch Dter type umbrella-off H underline
-        Co-2 Edot D Bfold-horizontal Gvertical Bgroup Biversity Blink-2 F Cock-keyhole F Bplug upload-cloud F usb
-        Ber-2 Echeck-2 J Fircle-2 K Fog-2 H Eminus-2 J Eplus-2 I Eround-check Log Kminus Kplus Ksearch Kx J Esearch
-        Fquare-2 K Ex-2 F D Ds-2 Fround E utensils-crossed H Bility-pole variable Bult vegan Bnetian-mask vibrate-off
-        G Bdeo-off E Etape Bew voicemail Blume-1 G2 Gx F Bte wallet-2 Gcards Gminimal F Dpaper Bnd-2 Esparkles D
-        Brehouse Bshing-machine Btch Bves Bypoints webcam Chook-off G Bight wheat-off E Bole-word wifi-off D Bnd
-        Ce-off D workflow Cm wrap-text Bench x-circle Boctagon Bsquare x youtube zap-off C zoom-in Eout
+tally-2 F3 F4 F5 Bngent Brget telescope Bnt-tree D Brminal-square H Bst-tube-2 Jdiagonal I Is
+Bxt-cursor-input K Equote Esearch Glect D theater Crmometer-snowflake Mun K Bumbs-down Gup ticket-check
+Gminus Gpercent Hlus Gslash Gx F Bmer-off Freset E toggle-left Gright Brnado Cus Buchpad-off H Bwer-control
+By-brick tractor Cffic-cone Cin-front-tunnel K Ftrack Cm-front Csh-2 E Bee-deciduous Epalm Fine Ds Cllo
+Cnding-down Iup Biangle-alert Iright H Bophy Buck turtle tv-2 B twitch Dter type umbrella-off H underline
+Co-2 Edot D Bfold-horizontal Gvertical Bgroup Biversity Blink-2 F Cock-keyhole F Bplug upload-cloud F usb
+Ber-2 Echeck-2 J Fircle-2 K Fog-2 H Eminus-2 J Eplus-2 I Eround-check Log Kminus Kplus Ksearch Kx J Esearch
+Fquare-2 K Ex-2 F D Ds-2 Fround E utensils-crossed H Bility-pole variable Bult vegan Bnetian-mask vibrate-off
+G Bdeo-off E Etape Bew voicemail Blume-1 G2 Gx F Bte wallet-2 Gcards Gminimal F Dpaper Bnd-2 Esparkles D
+Brehouse Bshing-machine Btch Bves Bypoints webcam Chook-off G Bight wheat-off E Bole-word wifi-off D Bnd
+Ce-off D workflow Cm wrap-text Bench x-circle Boctagon Bsquare x youtube zap-off C zoom-in Eout
     ]])
 end
 --#endregion
@@ -2217,6 +2209,56 @@ do
 end
 --#endregion
 
+--#region Screen Host
+do
+    function Utilities.MountScreen(screen: ScreenGui, _parent: Instance?): ()
+        if _parent then
+            screen.Parent = _parent
+            return
+        end
+
+        local environment = Files.Api
+        local syn = environment.syn
+        local protectgui = environment.protectgui or (syn and syn.protect_gui)
+        local gethui = environment.gethui
+
+        local hasHost = type(gethui) == "function" or type(protectgui) == "function"
+        if hasHost or type(environment.getgenv) == "function" then
+            if type(protectgui) == "function" then
+                protectgui(screen)
+            end
+
+            local host = if type(gethui) == "function" then gethui() else nil
+            screen.Parent = host or game:GetService("CoreGui")
+            return
+        end
+
+        screen.Parent = Services.Players.LocalPlayer:WaitForChild("PlayerGui")
+    end
+
+    function Render.Hud(node: Node, _anchor: Node?): ()
+        local host = Interface.Root.Object
+        if not Execution.Screen.Enabled and not (_anchor and _anchor.Object:IsDescendantOf(host)) then
+            Execution.HudFrame = Execution.Frame
+            if not Execution.WatermarkScreen then
+                local screen = Instance.new("ScreenGui")
+                screen.Name = Execution.Screen.Name .. "Watermarks"
+                screen.DisplayOrder = Execution.Screen.DisplayOrder
+                screen.IgnoreGuiInset = Execution.Screen.IgnoreGuiInset
+                screen.ResetOnSpawn = false
+                screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+                Utilities.MountScreen(screen, Execution.Parent)
+                Execution.WatermarkScreen = screen
+            end
+            host = Execution.WatermarkScreen
+        end
+        if node.Object.Parent ~= host then
+            node.Object.Parent = host
+        end
+    end
+end
+--#endregion
+
 --#region Overlays
 do
     function Vanta.ClosePopup(): ()
@@ -2288,6 +2330,7 @@ do
                 local size = Vector2.new(math.clamp(#tip.Text * 7 + 22, 70, 330), 32)
                 local point = Popup.Position(tip.Node, size)
                 local box = Render.Box(root, "Tooltip", Offset(point.X, point.Y), Offset(size.X, size.Y))
+                Render.Hud(box, tip.Node)
                 Render.Set(box, "ZIndex", 100002)
                 Render.Paint(box, Theme.Input, Theme.Radius, Theme.Border)
                 Render.Text(box, "Text", tip.Text, Offset(9, 0), Rect(1, -18, 1, 0))
@@ -2316,6 +2359,8 @@ do
         local viewport = root.Object.AbsoluteSize
         local width = math.min(options.Width or 300, viewport.X)
         local panel = Render.Node(root, "Popup" .. popup.Serial, "ScrollingFrame", {})
+        Render.Hud(blocker, anchor)
+        Render.Hud(panel, anchor)
         Render.Set(panel, "Active", true)
         Render.Set(panel, "ZIndex", 100001)
         Render.Paint(panel, Theme.Section, Theme.Radius + 3, Theme.Border:Lerp(White, 0.15))
@@ -3241,11 +3286,12 @@ do
             window.Subs = {}
         end
         window.Node = node
+        window.Id = id
         window.Font, window.Bold = Theme.Font, Theme.Bold
         window.Open = options.State or Vanta.State(node.Path, true)
         window.Key = options.Key or Key.RightShift
         table.insert(Interface.Windows, window)
-        local visible = window.Open:Get()
+        local visible = options.Visible ~= false and window.Open:Get()
         if visible and not window.WasVisible then
             Execution.Z += 1
             window.Z = Execution.Z
@@ -3866,35 +3912,6 @@ do
 end
 --#endregion
 
---#region Screen Host
-do
-    function Utilities.MountScreen(screen: ScreenGui, _parent: Instance?): ()
-        if _parent then
-            screen.Parent = _parent
-            return
-        end
-
-        local environment = Files.Api
-        local syn = environment.syn
-        local protectgui = environment.protectgui or (syn and syn.protect_gui)
-        local gethui = environment.gethui
-
-        local hasHost = type(gethui) == "function" or type(protectgui) == "function"
-        if hasHost or type(environment.getgenv) == "function" then
-            if type(protectgui) == "function" then
-                protectgui(screen)
-            end
-
-            local host = if type(gethui) == "function" then gethui() else nil
-            screen.Parent = host or game:GetService("CoreGui")
-            return
-        end
-
-        screen.Parent = Services.Players.LocalPlayer:WaitForChild("PlayerGui")
-    end
-end
---#endregion
-
 --#region Watermark
 do
     local function Duration(seconds: number): string
@@ -3903,23 +3920,7 @@ do
 
     local function DrawWatermark(id: string, options: Options): ()
         local node = Render.Node(Interface.Root, "Watermark:" .. id, "Frame", { ZIndex = 90000, Interactable = false })
-        local host = Interface.Root.Object
-        if not Execution.Screen.Enabled then
-            if not Execution.WatermarkScreen then
-                local screen = Instance.new("ScreenGui")
-                screen.Name = Execution.Screen.Name .. "Watermarks"
-                screen.DisplayOrder = Execution.Screen.DisplayOrder
-                screen.IgnoreGuiInset = Execution.Screen.IgnoreGuiInset
-                screen.ResetOnSpawn = false
-                screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-                Utilities.MountScreen(screen, Execution.Parent)
-                Execution.WatermarkScreen = screen
-            end
-            host = Execution.WatermarkScreen
-        end
-        if node.Object.Parent ~= host then
-            node.Object.Parent = host
-        end
+        Render.Hud(node)
         local data = node.Data
         local now = Execution.FrameTime
         local elapsed = math.floor(now - Execution.Started)
@@ -3958,7 +3959,7 @@ do
             Font = options.Font,
             Truncate = Enum.TextTruncate.None,
         })
-        local available = math.max(0, host.AbsoluteSize.X - margin * 2)
+        local available = math.max(0, node.Object.Parent.AbsoluteSize.X - margin * 2)
         Render.Set(node, "Size", Offset(math.min(available, text.Object.TextBounds.X + 51), 34))
         Render.Set(node, "ClipsDescendants", true)
     end
@@ -3995,10 +3996,55 @@ do
                 Execution.Watermarks[id] = nil
             end
         end
-        if Execution.WatermarkScreen and (Execution.Screen.Enabled or not next(Execution.Watermarks)) then
-            Execution.WatermarkScreen:Destroy()
-            Execution.WatermarkScreen = nil
+    end
+end
+--#endregion
+
+--#region Floating Menus
+do
+    function Vanta.IsWindowVisible(id: string): boolean
+        local node = Nodes["/Window:" .. id]
+        return node ~= nil and node.Data.WasVisible == true and Execution.Screen.Enabled
+    end
+
+    function Vanta.FloatingMenu(id: string, options: Options, body: Body): ()
+        local main = Interface.Windows[1]
+        local owner = options.Window or (main and main.Id)
+        if options.Visible == false or (options.State and not options.State:Get()) then
+            return
         end
+        if not options.AlwaysVisible and (not Execution.Screen.Enabled or (owner and not Vanta.IsWindowVisible(owner))) then
+            return
+        end
+
+        local panel = Render.Node(Interface.Root, "Float:" .. id, "Frame", {
+            Size = Offset(options.Width or 240, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            ZIndex = 80000,
+        })
+        Render.Hud(panel)
+        local position = Vanta.State(panel.Path, options.Position or Vector2.new(16, 64))
+        local size = panel.Object.AbsoluteSize
+        local point = Utilities.Clamp(position:Get(), size)
+        Render.Set(panel, "Position", Offset(point.X, point.Y))
+        Render.Layout(panel, {})
+        Render.Scope(panel, function(): ()
+            Vanta.Section("Body", {
+                Text = options.Title or id,
+                Icon = options.Icon,
+                Collapsible = false,
+                Danger = options.Danger,
+                Scroll = options.Scroll,
+                ScrollHeight = options.Height,
+            }, body)
+        end)
+        local header = Nodes[panel.Path .. "/Section:Body/Header"]
+        Render.Set(header, "Interactable", options.Draggable ~= false)
+        Render.Drag(header, function(origin: Vector2): (Vector2) -> ()
+            return function(cursor: Vector2): ()
+                position:Set(Utilities.Clamp(point + cursor - origin, size))
+            end
+        end)
     end
 end
 --#endregion
@@ -4348,6 +4394,10 @@ do
         Theme = previous
         Render.Notifications()
         Render.Clean()
+        if Execution.WatermarkScreen and Execution.HudFrame ~= Execution.Frame then
+            Execution.WatermarkScreen:Destroy()
+            Execution.WatermarkScreen = nil
+        end
     end
 
 

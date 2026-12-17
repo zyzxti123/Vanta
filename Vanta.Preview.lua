@@ -387,6 +387,7 @@ do
         local accent = Vanta.State("Accent", Color3.fromHex("EEEEF0"))
         local animate = Vanta.State("Animate", true)
         local auxiliary = Vanta.State("Aux", false)
+        local floating = Vanta.State("QuickControls", false)
         local watermark = Vanta.State("Watermark", true)
         local font = Vanta.State("Font", "Roboto")
         Vanta.Watermark("Preview", {
@@ -507,6 +508,7 @@ do
             Vanta.Tab("Windows", { Text = "Windows", Icon = "panels-top-left" }, function(): ()
                 Vanta.Section("Inspector", { Text = "Inspector", Icon = "panel-right" }, function(): ()
                     Vanta.Toggle("Window", { Text = "Enable Second Window", State = auxiliary })
+                    Vanta.Toggle("Floating", { Text = "Show Floating Menu", State = floating })
                     Vanta.Slider("Speed", {
                         Text = "Shared Speed",
                         Min = 0,
@@ -537,6 +539,23 @@ do
                     Vanta.Description("Shortcuts", "Right Shift toggles Vanta. Press Ctrl+K to search.")
                 end)
             end)
+        end)
+
+        Vanta.FloatingMenu("Quick", {
+            Title = "Quick Controls",
+            Icon = "sliders-horizontal",
+            Position = Vector2.new(24, 108),
+            AlwaysVisible = true,
+            State = floating,
+        }, function(): ()
+            local visible = Vanta.IsWindowVisible("Vanta")
+            Vanta.Description("Visibility", if visible then "Main window open" else "Main window hidden")
+            Vanta.Toggle("Motion", { Text = "Animations", State = animate })
+            Vanta.Toggle("Mark", { Text = "Watermark", State = watermark })
+            Vanta.Slider("Speed", { Text = "Speed", State = Vanta.State("Speed", 1.5), Min = 0, Max = 3, Step = 0.1 })
+            if Vanta.Button("Hide", { Text = "Hide Panel" }).Clicked then
+                floating:Set(false)
+            end
         end)
 
         Vanta.Window("Inspector", {
