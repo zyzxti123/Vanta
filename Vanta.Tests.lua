@@ -282,7 +282,11 @@ do
         Vanta.Step()
         local main = assert(screen:FindFirstChild("Window:Default", true))
         local plain = assert(screen:FindFirstChild("Window:Plain", true))
-        assert(main:FindFirstChild("Loading") and main:FindFirstChild("Wave4", true))
+        assert(main:FindFirstChild("Loading") and main:FindFirstChild("Wave6", true))
+        local bolt = assert(main:FindFirstChild("Bolt", true))
+        local arc = assert(bolt:FindFirstChild("Arc5")) :: Path2D
+        local count = #arc:GetControlPoints()
+        assert(count >= 8 and count <= 12 and bolt:FindFirstChild("Fork2"))
         assert(not plain:FindFirstChild("Loading") and not plain:FindFirstChild("Sweep", true))
         Vanta.Shutdown()
     end)

@@ -2725,53 +2725,75 @@ do
     end
 
     local RippleLight = NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 0.1),
-        NumberSequenceKeypoint.new(0.18, 0.66),
-        NumberSequenceKeypoint.new(0.42, 0.94),
-        NumberSequenceKeypoint.new(0.68, 0.78),
-        NumberSequenceKeypoint.new(0.9, 0.15),
-        NumberSequenceKeypoint.new(1, 0.44),
+        NumberSequenceKeypoint.new(0, 0.87),
+        NumberSequenceKeypoint.new(0.24, 0.54),
+        NumberSequenceKeypoint.new(0.44, 0.26),
+        NumberSequenceKeypoint.new(0.5, 0),
+        NumberSequenceKeypoint.new(0.59, 0.48),
+        NumberSequenceKeypoint.new(1, 0.9),
     })
 
-    local function Echo(time: number, distance: number): number
-        if time >= 2.4 then
-            return 0
+    local function ContactMask(layer: Node, first: number, last: number): ()
+        local data = layer.Data
+        local a = math.clamp(first, 0.001, 0.997)
+        local b = math.clamp(last, a + 0.001, 0.999)
+        if data.First ~= first or data.Last ~= last then
+            data.First, data.Last = first, last
+            local fade = math.min(0.045, (b - a) * 0.4)
+            data.Mask = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(a, 1),
+                NumberSequenceKeypoint.new(a + fade, 0),
+                NumberSequenceKeypoint.new(b - fade, 0),
+                NumberSequenceKeypoint.new(b, 1),
+                NumberSequenceKeypoint.new(1, 1),
+            })
         end
-
-        local front = distance - time * 1.65
-        return math.exp(-1.45 * time - 3 * front * front) * math.cos(5 * front) * math.min(1, time * 5)
+        Render.Node(layer, "Contact", "UIGradient", { Rotation = 90, Transparency = data.Mask })
     end
 
-    local function RippleCurve(wave: Options): { Path2DControlPoint }
-        local age, phase, depth = wave.Drawn, wave.Phase, wave.Depth
-        local points = table.create(13)
-        local rotation = CFrame.Angles(0, 0, wave.Tilt)
-        local wobble = 0.048 + 0.034 * (1 - age) ^ 2
-        local positions = table.create(12)
-        for index = 1, 12 do
-            local angle = (index - 1) * math.pi / 6
-            local radius = 1 + wobble * (math.sin(3 * angle + phase) + 0.25 * math.sin(5 * angle - phase))
-            if wave.Top < 2.4 or wave.Bottom < 2.4 then
-                local distance = math.acos(math.sin(angle))
-                radius -= 0.19 * (Echo(wave.Bottom, distance) + Echo(wave.Top, math.pi - distance))
-            end
-            local x = radius * math.cos(angle)
-            local y = depth * radius * math.sin(angle)
-            positions[index] = rotation * Vector3.new(x, y, 0)
+    local function Lightning(wave: Options): ()
+        local count = wave.Segments
+        local points = table.create(count + 1)
+        local phase, seed = wave.Phase, wave.Angle * 37
+        local angle = wave.Bearing + 0.18 * math.sin(phase)
+        local dx, dy = math.cos(angle), math.sin(angle)
+        local length = 1.08 / math.max(dx, math.abs(dy))
+        local bend = 0.16 * math.sin(phase * 0.73)
+        for index = 0, count do
+            local t = index / count
+            local along = length * (t - 0.5) + 0.047 * math.noise(index, seed, phase)
+            local across = bend * math.sin(t * math.pi) + 0.15 * math.noise(index * 0.63, phase, seed)
+            local x = wave.Center + dx * along - dy * across
+            local y = 0.5 + dy * along + dx * across
+            points[index + 1] = Path2DControlPoint.new(UDim2.fromScale(x, y))
         end
+        wave.Curve = points
 
-        -- Match the tangents at the seam so the moving highlight never catches a corner.
-        for index = 1, 12 do
-            local point = positions[index]
-            local tangent = (positions[index % 12 + 1] - positions[(index + 10) % 12 + 1]) / 6
-            points[index] = Path2DControlPoint.new(
-                UDim2.fromScale(0.5 + point.X * 0.44, 0.5 + point.Y * 0.44 / depth),
-                UDim2.fromScale(-tangent.X * 0.44, -tangent.Y * 0.44 / depth),
-                UDim2.fromScale(tangent.X * 0.44, tangent.Y * 0.44 / depth)
-            )
+        local trail = table.create(7)
+        local head = 0.5 + 0.33 * math.sin(wave.Travel)
+        for index = 1, 7 do
+            local sample = 1 + count * (head - (7 - index) * 0.016 * math.cos(wave.Travel))
+            local start = math.floor(sample)
+            local point = points[start].Position:Lerp(points[start + 1].Position, sample - start)
+            trail[index] = Path2DControlPoint.new(point)
         end
-        points[13] = points[1]
-        return points
+        wave.Trail = trail
+        wave.Head = trail[7].Position.X.Scale
+
+        for fork, spec in wave.Forks do
+            local root = points[spec.Root].Position
+            local branch = { Path2DControlPoint.new(root) }
+            local heading = angle + spec.Angle + 0.12 * math.sin(phase + fork)
+            for index = 1, spec.Count do
+                local distance = spec.Length * index / spec.Count
+                local drift = 0.09 * math.noise(index * 0.71, seed + fork, phase)
+                local x = math.cos(heading) * distance - math.sin(heading) * drift
+                local y = math.sin(heading) * distance + math.cos(heading) * drift
+                branch[index + 1] = Path2DControlPoint.new(root + UDim2.fromScale(x, y))
+            end
+            wave.Branches[fork] = branch
+        end
     end
 
     local SidebarMask = NumberSequence.new({
@@ -2793,7 +2815,7 @@ do
         Render.Set(sweep, "ZIndex", 0)
         Render.Set(sweep, "Interactable", false)
         -- Cap the combined brightness even when all four paths cross.
-        Render.Set(sweep, "GroupTransparency", 0.54)
+        Render.Set(sweep, "GroupTransparency", 0.48)
         Render.Node(sweep, "Fade", "UIGradient", { Rotation = 90, Transparency = SidebarMask })
         local animated = Theme.Animate and options.Animated ~= false and Theme.Sweep > 0
         local data = sweep.Data
@@ -2801,23 +2823,52 @@ do
         data.Last = Execution.FrameTime
         local period = math.max(5, Theme.Sweep * 4.5)
         data.Random = data.Random or Random.new()
-        local count = math.clamp(math.floor(options.WaveCount or 4), 1, 4)
+        local count = math.clamp(math.floor(options.WaveCount or 6), 1, 8)
         local width = math.max(1, side.Object.AbsoluteSize.X)
         local layers: { Node } = {}
-        local step = if animated then dt else 0
         for strand = 1, count do
+            layers[strand] = Render.Box(sweep, "Wave" .. strand, Offset(0, 0), Full, "CanvasGroup")
+        end
+        for strand, layer in layers do
             local offset = (strand - 0.5) / count
-            local layer = Render.Box(sweep, "Wave" .. strand, Offset(0, 0), Full, "CanvasGroup")
             local wave = layer.Data
-            layers[strand] = layer
-            wave.Top = (wave.Top or 3) + step
-            wave.Bottom = (wave.Bottom or 3) + step
             local age = wave.Age or (offset + data.Random:NextNumber(-0.2, 0.2) / count)
             if not wave.Speed or age >= 1 then
                 -- Change trajectory only while the previous pulse is invisible.
                 wave.Speed = data.Random:NextNumber(0.74, 1.16)
                 wave.Angle = data.Random:NextNumber(0, math.pi * 2)
-                wave.Direction = if data.Random:NextNumber() < 0.5 then -1 else 1
+                local random = data.Random
+                local best = -1
+                local bearing = 0
+                for _ = 1, 12 do
+                    local candidate = random:NextNumber(-1.42, 1.42)
+                    local score = 1
+                    for index, other in layers do
+                        if other.Data.Bearing then
+                            local distance = math.abs(math.sin(candidate - other.Data.Bearing))
+                            score = math.min(score, distance * math.max(1, math.abs(index - strand)))
+                        end
+                    end
+                    if score > best then
+                        best, bearing = score, candidate
+                    end
+                end
+                wave.Bearing = bearing
+                wave.Center = 0.5 + math.abs(math.sin(bearing)) * random:NextNumber(-0.26, 0.26)
+                wave.Segments = random:NextInteger(7, 11)
+                wave.Forks = {}
+                wave.Branches = {}
+                local sideSign = if random:NextNumber() < 0.5 then 1 else -1
+                for fork = 1, random:NextInteger(2, 3) do
+                    local root = 1 + math.round(wave.Segments * (fork + random:NextNumber(-0.32, 0.32)) / 4)
+                    wave.Forks[fork] = {
+                        Root = root,
+                        Angle = sideSign * random:NextNumber(0.52, 1.32) + (if root > wave.Segments / 2 then math.pi else 0),
+                        Count = random:NextInteger(2, 4),
+                        Length = random:NextNumber(0.25, 0.48),
+                    }
+                    sideSign = -sideSign
+                end
                 if age >= 1 then
                     age = -data.Random:NextNumber(0.04, 0.2)
                 end
@@ -2825,62 +2876,80 @@ do
             wave.Age = math.min(1, age + (if animated then dt * wave.Speed / period else 0))
             age = math.max(0, wave.Age)
             local spin = age * math.pi * 1.6 + wave.Angle
-            local direction = wave.Direction
-            local tilt = direction * (0.12 + 0.16 * math.sin(spin * 0.71))
-            local centerX = 0.5 + 0.08 * math.sin(spin * 0.87 + strand)
-            local centerY = 0.5 + (offset - 0.5) * 0.74 + 0.065 * math.cos(spin * 1.35)
-            local radius = 0.36 + 0.81 * age
-            local stretch = math.min(0.39, 0.76 / count)
+            local centerY = 0.5 + (offset - 0.5) * 0.84 + 0.32 / count * math.cos(spin * 1.35)
+            local radius = 0.42 + 0.64 * age
+            local stretch = math.min(0.39, 0.69 / count)
             local depth = math.clamp(room / width * stretch * (1 + 0.14 * math.sin(spin)), 0.32, 1.95)
             local diameter = width * radius * 2
-            wave.X, wave.Y = centerX, centerY
+            wave.Y = centerY
             wave.Diameter, wave.Depth = diameter, depth
-            wave.Phase, wave.Tilt = spin * 1.4 - strand * 0.78, tilt
-            local strength = math.sin(math.pi * age) ^ 1.3
-            Render.Set(layer, "GroupTransparency", 1 - strength * 0.74)
-            Render.Node(layer, "Light", "UIGradient", {
-                Rotation = 78 + 48 * math.sin(spin * direction + strand * 0.85),
+            wave.Phase = spin * 1.4 - strand * 0.78
+            wave.Travel = spin * 2.35
+            wave.Pulse = (0.5 + 0.5 * math.cos(wave.Travel * 2)) ^ 2
+            wave.Strength = math.sin(math.pi * age) ^ 0.5
+            wave.Changed = wave.Drawn ~= age
+            if wave.Changed then
+                wave.Drawn = age
+                Lightning(wave)
+            end
+            Render.Set(layer, "GroupTransparency", 1 - wave.Strength * (0.66 + 0.32 * wave.Pulse))
+            wave.Light = Render.Box(layer, "Highlight", Offset(0, 0), Full, "CanvasGroup")
+            Render.Node(wave.Light, "Light", "UIGradient", {
+                Rotation = 0,
+                Offset = Vector2.new(wave.Head - 0.5, 0),
                 Transparency = RippleLight,
             })
         end
 
-        -- Use the undisturbed fronts so the recoil cannot trigger a second collision.
+        -- Fade only the approaching ends, leaving the rest of each arc free to drift.
         for index = 2, count do
             local upper = layers[index - 1].Data
             local lower = layers[index].Data
-            local reach = 0.44 * (upper.Diameter * upper.Depth + lower.Diameter * lower.Depth)
-            local gap = (lower.Y - upper.Y) * room - reach
-            if gap <= 0 and not lower.Touching then
-                if animated and lower.Touching == false and math.min(upper.Age, lower.Age) > 0.04 then
-                    upper.Bottom, lower.Top = 0, 0
-                end
-                lower.Touching = true
-            elseif gap > 2 then
-                lower.Touching = false
-            end
+            local bottom = upper.Y + upper.Diameter * upper.Depth * 0.44 / room
+            local top = lower.Y - lower.Diameter * lower.Depth * 0.44 / room
+            local seam = math.clamp((bottom + top) / 2, upper.Y, lower.Y)
+            local blend = math.clamp((bottom - top + 0.05) / 0.07, 0, 1)
+            upper.End = seam + (1 - math.min(1, lower.Strength * 3) * blend) * math.max(0.06, bottom - seam + 0.06)
+            lower.Start = seam - (1 - math.min(1, upper.Strength * 3) * blend) * math.max(0.06, seam - top + 0.06)
         end
 
-        for _, layer in layers do
+        for index, layer in layers do
             local wave = layer.Data
-            local age = math.max(0, wave.Age)
-            local recoil = Echo(wave.Top, 0) - Echo(wave.Bottom, 0)
-            local center = UDim2.fromScale(wave.X, wave.Y + 0.022 * recoil)
-            local ring = Render.Box(layer, "Ring", center, Offset(wave.Diameter, wave.Diameter * wave.Depth))
-            Render.Set(ring, "AnchorPoint", Vector2.new(0.5, 0.5))
-            local curve
-            if wave.Drawn ~= age or wave.LastDepth ~= wave.Depth or (step > 0 and math.min(wave.Top, wave.Bottom) < 2.5) then
-                wave.Drawn, wave.LastDepth = age, wave.Depth
-                curve = RippleCurve(wave)
-            end
-            for index, weight in { 7, 3, 1 } do
-                local arc = Render.Node(ring, "Arc" .. index, "Path2D", {
-                    Thickness = weight,
+            ContactMask(layer, if index == 1 then 0 else wave.Start, if index == count then 1 else wave.End)
+            local span = wave.Diameter * wave.Depth
+            local bolt = Render.Box(wave.Light, "Bolt", Rect(0, 0, wave.Y, -span / 2), Rect(1, 0, 0, span))
+            local changed = wave.Changed
+            local glow = Theme.Glow * (0.75 + 1.65 * wave.Pulse)
+            for order, thickness in { 15, 8, 4, 2, 1 } do
+                local intensity = if order == 5 then 1 else math.min(0.78, glow * 0.074 * order ^ 2)
+                local arc = Render.Node(bolt, "Arc" .. order, "Path2D", {
+                    Thickness = thickness,
                     Visible = true,
-                    Color3 = if index == 3 then Theme.Accent else Theme.Sidebar:Lerp(Theme.Accent, Theme.Glow * index * 0.32),
-                    ZIndex = index,
+                    Color3 = Theme.Sidebar:Lerp(Theme.Accent, intensity),
+                    ZIndex = order,
                 })
-                if curve then
-                    arc.Object:SetControlPoints(curve)
+                if changed then
+                    arc.Object:SetControlPoints(wave.Curve)
+                end
+            end
+            local tip = Render.Node(bolt, "Tip", "Path2D", {
+                Thickness = 1 + 0.8 * wave.Pulse,
+                Visible = Theme.Glow > 0,
+                Color3 = Theme.Accent:Lerp(White, 0.38 * wave.Pulse),
+                ZIndex = 6,
+            })
+            if changed then
+                tip.Object:SetControlPoints(wave.Trail)
+            end
+            for fork = 1, #wave.Forks do
+                local branch = Render.Node(bolt, "Fork" .. fork, "Path2D", {
+                    Thickness = 1,
+                    Visible = true,
+                    Color3 = Theme.Sidebar:Lerp(Theme.Accent, 0.44 + wave.Pulse * 0.28),
+                    ZIndex = 4,
+                })
+                if changed then
+                    branch.Object:SetControlPoints(wave.Branches[fork])
                 end
             end
         end

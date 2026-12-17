@@ -132,9 +132,9 @@ Functions use `(id, options, body)` for scopes and `(id, options)` for leaf widg
 | Accordion(id, entries) | Each entry has Text, optional Id and Body. Opens one entry at a time. |
 | Banner | Text supports rich text. Description, Color, Icon, Height, Effects, Animated, Body and Columns customize art and optional actions. Emblem = true draws the built-in metallic tile. Animated = false freezes the wave and gradient. |
 
-Sidebar titles and subtitles wrap automatically. Use `WrapHeader = false` for one line per field. The default header shows the Vanta mark and a divider. Set Logo to an asset or Lucide name, Logo = false for text only, Title = false without a subtitle for the mark alone, or Header = false to remove the whole block. HeaderDivider = false hides the divider. Window effects are enabled by default. Set `Effects = false` to disable the decorative layers. By default, four soft ripples pulse at different speeds behind the sidebar controls. WaveCount accepts 1–4. Animated = false freezes the rings.
+Sidebar titles and subtitles wrap automatically. Use `WrapHeader = false` for one line per field. The default header shows the Vanta mark and a divider. Set Logo to an asset or Lucide name, Logo = false for text only, Title = false without a subtitle for the mark alone, or Header = false to remove the whole block. HeaderDivider = false hides the divider. Window effects are enabled by default. Set `Effects = false` to disable the decorative layers. By default, six lightning bolts drift behind the sidebar controls. WaveCount accepts 1–8. Animated = false freezes the effect.
 
-Each sidebar pulse picks a new speed, angle and direction between cycles. At the default Sweep setting, expansion takes about 11–17 seconds followed by a short randomized pause.
+Each bolt uses 7–11 long segments and two or three branches. New angles favor separation from nearby bolts. Ends fade as neighboring bolts approach. Accent controls the color, Glow adjusts the halo and Sweep controls the pulse period.
 
 ### Optional loading screen
 
