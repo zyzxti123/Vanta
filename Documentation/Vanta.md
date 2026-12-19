@@ -205,7 +205,9 @@ Vanta.Window("Main", {
 }, DrawMain)
 ```
 
-For real work, pass `Loading = { Progress = fraction, Status = currentTask }` on each draw. Progress overrides Duration and holds the card until it reaches 1. Update the fraction from 0 to 1 outside the draw callback. The window body keeps rendering behind the card with input disabled. Title and Logo inside Loading override the window branding. With animations disabled, the timed intro is skipped and manual progress still waits for completion.
+For real work, pass `Loading = { Progress = fraction, Status = currentTask }` on each draw. Progress overrides Duration and holds the card until it reaches 1. Update the fraction from 0 to 1 outside the draw callback. Title and Logo inside Loading override the window branding. With animations disabled, the timed intro is skipped and manual progress still waits for completion.
+
+Once loading starts, the window ignores its visibility key, minimize and close controls through the final reveal. The body keeps rendering and registers keybinds, but their actions wait until loading ends. A change to Visible or State takes effect after the reveal. Keep declaring the window during loading. Lazy tabs still initialize only when selected.
 
 For step-based loading, create a controller once and pass it as the window's Loading option on every draw. Update it from your initialization code.
 

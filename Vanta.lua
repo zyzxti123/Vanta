@@ -2312,7 +2312,7 @@ do
         local node = Render.Item(id, "Keybind", options, 28, "TextButton")
         local state = Utilities.State(node, options, Key.F)
         local window = Interface.Window
-        local locked = options.Disabled or Interface.SkipIndex or (window and (window.Loading or window.Disabled))
+        local locked = options.Disabled or Interface.SkipIndex or (window and window.Disabled)
         if options.Toggle and not locked then
             Execution.Shortcuts[node.Path] = { Key = state, Toggle = options.Toggle, Window = Interface.Window }
         end
@@ -3593,7 +3593,8 @@ do
         window.Open = options.State or Vanta.State(node.Path, true)
         window.Key = options.Key or Key.RightShift
         table.insert(Interface.Windows, window)
-        local visible = options.Visible ~= false and window.Open:Get()
+        -- Keep a running intro mounted until its final frame, even if the caller changes visibility.
+        local visible = window.Loading == true or (options.Visible ~= false and window.Open:Get())
         if visible and not window.WasVisible then
             Execution.Z += 1
             window.Z = Execution.Z
@@ -3621,7 +3622,7 @@ do
         local expansion = VisualTweens.Transition(window.Expansion, if window.Mini then 0 else 1, Theme.Opening, 1)
         local size = Vector2.new(window.Size.X, 48 + (window.Size.Y - 48) * expansion)
         local reveal, inset = Render.Loading(node, options, size)
-        window.Loading = reveal < 1
+        window.Loading = not window.Loaded
         window.Transitioning = opacity < 1 or expansion < 1 or window.Loading
         window.EffectFPS = options.EffectFPS
         Render.Set(node, "Interactable", visible and not window.Loading and not options.Disabled)
@@ -3755,10 +3756,14 @@ do
             end
         end)
         Render.WindowControl(bar, if window.Mini then "maximize-2" else "minus", -69, function(): ()
-            window.Mini = not window.Mini
+            if not window.Loading then
+                window.Mini = not window.Mini
+            end
         end)
         Render.WindowControl(bar, "x", -36, function(): ()
-            window.Open:Set(false)
+            if not window.Loading then
+                window.Open:Set(false)
+            end
         end)
         if expansion > 0 then
             window.BodyFrame = Execution.Frame
@@ -5000,7 +5005,9 @@ do
             local top = nil
             for _, window in Interface.Windows do
                 if code == window.Key then
-                    window.Open:Set(not window.Open:Get())
+                    if not window.Loading then
+                        window.Open:Set(not window.Open:Get())
+                    end
                     handled = true
                 end
                 if window.WasVisible and not window.Loading and window.Search and (not top or top.Z < window.Z) then
@@ -5014,7 +5021,8 @@ do
 
             if not handled then
                 for _, shortcut in Execution.Shortcuts do
-                    if shortcut.Key:Get() == code then
+                    local owner = shortcut.Window
+                    if shortcut.Key:Get() == code and not (owner and owner.Loading) then
                         shortcut.Toggle:Set(not shortcut.Toggle:Get())
                         return
                     end

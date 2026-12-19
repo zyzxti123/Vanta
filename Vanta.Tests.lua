@@ -305,12 +305,17 @@ do
     assert(loader.Progress == 1)
 
     local progress = 0.42
+    local requested = true
+    local enabled = Vanta.State("LaunchEnabled", false)
     local function draw(): ()
         Vanta.Window("Launch", {
+            Visible = requested,
             Loading = { Progress = progress, Status = "Preparing Assets" },
             Effects = true,
             WaveCount = 2,
-        }, function(): () end)
+        }, function(): ()
+            Vanta.Keybind("Shortcut", { Default = Enum.KeyCode.H, Toggle = enabled })
+        end)
     end
 
     Vanta.Style({ Animate = false }, function(): ()
@@ -323,9 +328,16 @@ do
         assert(percent.Text == "42%" and not window.Interactable and not shell.Visible)
         local sweep = assert(shell:FindFirstChild("Sweep", true))
         assert(sweep:FindFirstChild("Wave2") and not sweep:FindFirstChild("Wave3"))
+        requested = false
+        Vanta.Step()
+        assert(window.Visible and card.Parent == window and window:FindFirstChild("Keybind:Shortcut", true))
+        assert(Vanta.IsWindowVisible("Launch") and not window.Interactable)
         progress = 1
         Vanta.Step()
         assert(window.Interactable and shell.Visible and not card.Parent and not window:FindFirstChild("Backdrop"))
+        Vanta.Step()
+        assert(not window.Visible and not Vanta.IsWindowVisible("Launch"))
+        requested = true
         progress = 0
         Vanta.Step()
         assert(not window:FindFirstChild("Loading"))
