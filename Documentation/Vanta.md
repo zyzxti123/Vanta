@@ -60,11 +60,32 @@ The configuration section asks for confirmation before loading, overwriting, del
 
 - Use `Flag` for a stable key. The default is the shared state ID or the control path. Use the same key for controls sharing a value. Use `Save = false` on every control exposing a private or temporary value. Search fields are excluded by default.
 - Profiles include toggles, checkboxes, radio selections, sliders, ranges, input values, keybinds, dropdowns, lists, segmented controls, colors and opacity. Controls on lazy pages receive loaded values when first declared. Use state subscriptions to react to programmatic changes.
-- When file APIs are available, profiles live in `Z-Ware/<GameName>/Configs/Vanta/` with an optional `autoload.txt`. GameName defaults to the universe ID for storage. In Studio, or with `MemoryOnly = true`, profiles last for the lifetime of the loaded library. Check `Vanta.Config.Persistent` before relying on disk persistence.
+- When file APIs are available, profiles live in `Z-Ware/<GameName>/Configs/Vanta/`. Global autoload still uses `autoload.txt`. Account assignments use `autoload.accounts.json` in the same folder and stay out of exported profiles. GameName defaults to the universe ID for storage. In Studio, or with `MemoryOnly = true`, profiles last for the lifetime of the loaded library. Check `Vanta.Config.Persistent` before relying on disk persistence.
 - `Vanta.Config.Save(name)` creates a profile. Pass true as the second argument to overwrite an existing one. `Load(name)`, `Delete(name)`, `Refresh()`, `SetAutoload(name?)` and `Import(json)` return a success flag and optional error message. Omit the name to clear autoload. `Export()` returns JSON. Read `Names` and `Autoload` after refreshing.
 - Window accepts `Font` and `BoldFont` as Enum.Font or Font values. A custom Font uses the same family for headings by default. The watermark accepts Title, Game, Icon, Font, Position, Margin and Visible. Set FPS, Ping, Session or Clock to false to hide individual fields. Use TopLeft, TopRight, BottomLeft or BottomRight for Position.
 
 Declare a watermark directly inside the Start callback to show it from the first frame, even when a window starts closed. A watermark declared inside a window remains visible after closing or minimizing that window. Disabling the main ScreenGui moves visible watermarks to a separate ScreenGui until the main screen returns. Use Visible = false to hide a watermark.
+
+### Account autoload
+
+The panel defaults to **Global**. Set `Autoload = true` in Start to apply the matching profile at startup. Choose a mode and select **Set as Autoload**. Account fields start with the local player's details and accept a different account. **Reset Autoload** clears only the selected target. The heading shows the effective profile for the current player.
+
+Vanta checks UserId, Username, DisplayName and Global in that order. UserId is the most reliable choice. Username ignores case and an optional leading @. DisplayName matches exactly after trimming spaces and can match more than one account. All accounts must share the same local storage and GameName.
+
+On overwrite, **Profile Only** preserves all assignments. **Save & Assign** also sets the selected target to the overwritten profile. Both update settings for every account using that profile. Use separate profile names for independent settings. Deleting a profile clears all assignments to it.
+
+```lua
+local config = Vanta.Config
+-- Run once after Start with existing profiles.
+config.SetAutoload("Default")
+config.SetAutoload("Builder", "UserId", 12345678)
+config.SetAutoload("Explorer", "Username", "ExampleUser")
+config.SetAutoload("Studio", "DisplayName", "Example Name")
+config.Save("Builder", true, "UserId") -- Overwrite and assign to the current player.
+config.SetAutoload(nil, "Username", "ExampleUser")
+```
+
+Omit the account value to target the local player. `Config.GetAutoload(mode, value?)` returns the exact assignment or an empty string. `Config.Autoload` and `Config.AutoloadMode` report the resolved profile and mode after refresh.
 
 ## Custom images
 
@@ -196,16 +217,16 @@ Each bolt uses 7–11 long segments and two or three branches. New angles favor 
 
 ### Optional loading screen
 
-Windows open by default with a timed 2.4-second intro followed by a 0.9-second reveal. The card expands once per mounted window. Hiding and reopening the window does not replay it. Set `Loading = false` to skip the intro, for example on auxiliary windows.
+Windows open with an animated “Welcome to Vanta” greeting for 1.9 seconds followed by a 0.9-second reveal. No progress bar or percentage appears without explicit progress. The card expands once per mounted window. Hiding and reopening the window does not replay it. Set `Loading = false` to skip the intro.
 
 ```luau
 Vanta.Window("Main", {
     Title = "Vanta",
-    Loading = { Duration = 3, Status = "Preparing Interface" },
+    Loading = { WelcomeText = "Welcome back!", Duration = 2 },
 }, DrawMain)
 ```
 
-For real work, pass `Loading = { Progress = fraction, Status = currentTask }` on each draw. Progress overrides Duration and holds the card until it reaches 1. Update the fraction from 0 to 1 outside the draw callback. Title and Logo inside Loading override the window branding. With animations disabled, the timed intro is skipped and manual progress still waits for completion.
+For real work, pass `Loading = { Progress = fraction, Status = currentTask }` on each draw. Update the fraction from 0 to 1 outside the draw callback. At completion the progress display gives way to the greeting for 1.4 seconds. Both the table and CreateLoading accept WelcomeText and Duration in seconds. Use WelcomeText = false or Duration = 0 to skip the greeting. Title customizes the progress header and Logo appears on both cards. With animations disabled, manual progress still waits for completion and the greeting is skipped.
 
 Once loading starts, the window ignores its visibility key, minimize and close controls through the final reveal. The body keeps rendering and registers keybinds, but their actions wait until loading ends. A change to Visible or State takes effect after the reveal. Keep declaring the window during loading. Lazy tabs still initialize only when selected.
 

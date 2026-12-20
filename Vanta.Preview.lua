@@ -529,7 +529,6 @@ do
             MinSize = Vector2.new(360, 390),
             Responsive = true,
             SidebarWidth = 178,
-            Loading = { Duration = 3, Status = "Preparing Interface" },
         }, function(): ()
             Vanta.Tab("Home", { Text = "Main", Icon = "layers" }, function(): ()
                 Vanta.SubTab("General", { Text = "General", Icon = "settings" }, Preview.Home)

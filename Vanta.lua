@@ -2078,6 +2078,85 @@ do
         return ok, if ok then nil else tostring(err)
     end
 
+    local AccountsFile = "autoload.accounts.json"
+    local Assignments: { [string]: string } = {}
+    local Priority = { "UserId", "Username", "DisplayName", "Global" }
+    Config.AutoloadMode = ""
+
+    function Utilities.Account(mode: string): string
+        local player = Services.Players.LocalPlayer
+        if not player then
+            return ""
+        elseif mode == "UserId" then
+            return tostring(player.UserId)
+        elseif mode == "Username" then
+            return player.Name
+        elseif mode == "DisplayName" then
+            return player.DisplayName
+        end
+        return ""
+    end
+
+    local function Target(mode: string, _value: (string | number)?): string?
+        if mode == "Global" then
+            return "Global"
+        end
+
+        local value = if _value == nil then Utilities.Account(mode) else tostring(_value)
+        value = value:match("^%s*(.-)%s*$") or ""
+        if mode == "UserId" then
+            if not value:match("^%-?%d+$") or #value > 16 then
+                return nil
+            end
+            value = value:gsub("^(%-?)0+(%d)", "%1%2")
+        elseif mode == "Username" then
+            value = value:gsub("^@", ""):lower()
+            if not value:match("^[%w_]+$") or #value > 20 then
+                return nil
+            end
+        elseif mode ~= "DisplayName" or value == "" or #value > 128 or value:find("%c") then
+            return nil
+        end
+        return mode .. ":" .. value
+    end
+
+    local function ReadAccounts(): { [string]: string }
+        local raw = Files.Read(AccountsFile)
+        local accounts: { [string]: string } = {}
+        if raw then
+            local data = Services.Http:JSONDecode(raw)
+            assert(type(data) == "table", "Invalid autoload assignments")
+            for key, name in data do
+                assert(type(key) == "string" and key ~= "Global" and Files.Valid(name), "Invalid account assignment")
+                accounts[key] = name
+            end
+        end
+        return accounts
+    end
+
+    local function WriteAccounts(accounts: { [string]: string }): ()
+        Files.Write(AccountsFile, if next(accounts) then Services.Http:JSONEncode(accounts) else nil)
+    end
+
+    local function Assign(key: string, name: string?): ()
+        if key == "Global" then
+            Files.Write("autoload.txt", name)
+            return
+        end
+        local accounts = ReadAccounts()
+        if name then
+            accounts[key] = name
+        else
+            accounts[key] = nil
+        end
+        WriteAccounts(accounts)
+    end
+
+    function Config.GetAutoload(mode: string, _value: (string | number)?): string
+        local key = Target(mode, _value)
+        return if key then Assignments[key] or "" else ""
+    end
+
     function Config.Refresh(): (boolean, string?)
         local ok, err = Utilities.Try(function(): ()
             local folder = Files.Root .. Files.Profiles
@@ -2100,14 +2179,28 @@ do
                 end
             end
             table.sort(names)
+            local accounts = ReadAccounts()
+            accounts.Global = Files.Read("autoload.txt") or ""
+            for key, profile in accounts do
+                if not table.find(names, profile) then
+                    accounts[key] = nil
+                end
+            end
+            Assignments = accounts
             Config.Names = names
-            local auto = Files.Read("autoload.txt") or ""
-            Config.Autoload = if table.find(names, auto) then auto else ""
+            Config.Autoload, Config.AutoloadMode = "", ""
+            for _, mode in Priority do
+                local profile = Config.GetAutoload(mode)
+                if profile ~= "" then
+                    Config.Autoload, Config.AutoloadMode = profile, mode
+                    break
+                end
+            end
         end)
         return ok, if ok then nil else tostring(err)
     end
 
-    local function Update(name: string, action: string): (boolean, string?)
+    local function Update(name: string, action: string, _target: string?): (boolean, string?)
         if not Files.Valid(name) then
             return false, "Use a name with 1–64 letters, digits, spaces, underscores or hyphens"
         end
@@ -2125,14 +2218,34 @@ do
                 local loaded, reason = Config.Import(assert(existing))
                 assert(loaded, reason or "Invalid profile")
             elseif action == "Delete" then
-                Files.Write(file, nil)
-                if Config.Autoload == name then
+                local accounts = ReadAccounts()
+                local changed = false
+                for key, profile in accounts do
+                    if profile == name then
+                        accounts[key] = nil
+                        changed = true
+                    end
+                end
+                if changed then
+                    WriteAccounts(accounts)
+                end
+                if Files.Read("autoload.txt") == name then
                     Files.Write("autoload.txt", nil)
                 end
+                Files.Write(file, nil)
             elseif action == "Autoload" then
-                Files.Write("autoload.txt", name)
+                Assign(assert(_target), name)
             else
                 Files.Write(file, Config.Export())
+                if _target then
+                    local assigned, reason = Utilities.Try(function(): ()
+                        Assign(_target, name)
+                    end)
+                    if not assigned then
+                        Files.Write(file, existing)
+                        error(reason)
+                    end
+                end
             end
         end)
         if not ok then
@@ -2141,8 +2254,12 @@ do
         return Config.Refresh()
     end
 
-    function Config.Save(name: string, _overwrite: boolean?): (boolean, string?)
-        return Update(name, if _overwrite then "Overwrite" else "Create")
+    function Config.Save(name: string, _overwrite: boolean?, _mode: string?, _value: (string | number)?): (boolean, string?)
+        local target = if _mode then Target(_mode, _value) else nil
+        if _mode and not target then
+            return false, "Invalid autoload target"
+        end
+        return Update(name, if _overwrite then "Overwrite" else "Create", target)
     end
 
     function Config.Load(name: string): (boolean, string?)
@@ -2157,25 +2274,30 @@ do
         return Update(name, "Delete")
     end
 
-    function Config.SetAutoload(_name: string?): (boolean, string?)
+    function Config.SetAutoload(_name: string?, _mode: string?, _value: (string | number)?): (boolean, string?)
+        local target = Target(_mode or "Global", _value)
+        if not target then
+            return false, "Invalid autoload target"
+        end
         if _name then
-            return Update(_name, "Autoload")
+            return Update(_name, "Autoload", target)
         end
 
         local ok, err = Utilities.Try(function(): ()
-            Files.Write("autoload.txt", nil)
+            Assign(target, nil)
         end)
         if not ok then
             return false, tostring(err)
         end
-        Config.Autoload = ""
-        return true, nil
+        return Config.Refresh()
     end
 
     function Utilities.ClearConfig(): ()
         table.clear(Bindings)
         table.clear(flags)
         table.clear(Pending)
+        table.clear(Assignments)
+        Config.AutoloadMode = ""
         Config.Names = {}
         Config.Autoload = ""
     end
@@ -3322,6 +3444,8 @@ do
 
     type Controller = {
         Title: string?,
+        WelcomeText: (string | false)?,
+        Duration: number?,
         Logo: (string | number)?,
         Progress: number,
         TotalSteps: number,
@@ -3362,6 +3486,8 @@ do
         local settings: Options = _settings or {}
         local state: Controller = {
             Title = settings.Title,
+            WelcomeText = settings.WelcomeText,
+            Duration = settings.Duration,
             Logo = settings.Logo,
             Status = settings.Message or settings.Status or "Loading",
             Description = settings.Description or "",
@@ -3461,6 +3587,29 @@ do
         end
     end
 
+    local function Welcome(card: Node, settings: Options, elapsed: number, exit: number): ()
+        local appear = Ease((elapsed - 0.1) / 0.48)
+        local release = Ease(exit / 0.35)
+        local width = math.min(438, card.Object.AbsoluteSize.X)
+        local content = Render.Box(card, "Greeting", Rect(0.5, -width / 2, 0.5, -106), Offset(width, 212), "CanvasGroup")
+        Render.Set(content, "GroupTransparency", 1 - appear * (1 - release))
+        local text = settings.WelcomeText or "Welcome to Vanta"
+        local y = math.round(28 + 9 * (1 - appear) - 8 * release)
+        if settings.Logo then
+            Render.Image(content, "Logo", settings.Logo, Rect(0.5, -13, 0, y - 22), Offset(26, 26), White)
+            y += 14
+        end
+        local title = Render.Text(content, "Welcome", text, Offset(20, y), Rect(1, -40, 0, 62), {
+            Align = Enum.TextXAlignment.Center,
+            Bold = true,
+            Wrap = true,
+            Size = 27,
+        })
+        Render.Set(title, "TextTruncate", Enum.TextTruncate.AtEnd)
+        local field = Render.Box(content, "Field", Offset(0, 98), Rect(1, 0, 0, 92))
+        Ribbon(field, elapsed, 0, appear * (1 - release))
+    end
+
     local function Content(card: Node, options: Options, settings: Options, elapsed: number, progress: number, exit: number): ()
         local appear = Ease((elapsed - 0.14) / 0.46)
         local release = Ease(exit / 0.35)
@@ -3510,13 +3659,15 @@ do
         window.StartedLoading = window.StartedLoading or now
         local animated = Theme.Animate and options.Animated ~= false
         local elapsed = if animated then now - window.StartedLoading else 0
-        local duration = math.max(0, settings.Duration or 2.4)
-        local progress = settings.Progress
-        if progress == nil then
-            progress = if animated and duration > 0 then Ease(elapsed / duration) else 1
+        local manual = settings.Progress ~= nil
+        local duration = math.max(0, settings.Duration or (if manual then 1.4 else 1.9))
+        local greeting = settings.WelcomeText ~= false and duration > 0
+        if not manual and not greeting then
+            window.Loaded = true
+            return 1, Vector2.zero
         end
-        progress = math.clamp(progress, 0, 1)
-        if settings.Progress ~= nil and animated then
+        local progress = math.clamp(settings.Progress or 1, 0, 1)
+        if manual and animated then
             local delta = now - (window.ProgressTime or now)
             local gap = (window.Displayed or progress) - progress
             local remaining = gap * math.exp(-22 * delta)
@@ -3526,7 +3677,9 @@ do
             window.Displayed, window.ProgressTime = progress, now
         end
         if progress >= 1 then
-            window.Ready = window.Ready or math.max(now, window.StartedLoading + 0.58)
+            window.Completed = window.Completed or now
+            local hold = if greeting then duration else 0
+            window.Ready = window.Ready or math.max(window.Completed + hold, window.StartedLoading + 0.58)
         end
         local exit = if window.Ready then math.max(0, now - window.Ready) else 0
         if window.Ready and (not animated or exit >= 0.9) then
@@ -3565,7 +3718,11 @@ do
         })
         Render.Node(edge, "Light", "UIGradient", { Rotation = time * 90, Transparency = ArcFade })
         if exit < 0.35 then
-            Content(card, options, settings, time, progress, exit)
+            if greeting and window.Completed then
+                Welcome(card, settings, now - window.Completed, exit)
+            elseif manual then
+                Content(card, options, settings, time, progress, exit)
+            end
         end
         return reveal, inset
     end
@@ -4444,11 +4601,14 @@ end
 
 --#region Configuration Panel
 do
+    local Modes = { "Global", "UserId", "Username", "DisplayName" }
+
     function Vanta.ConfigSection(id: string, _options: Options?): ()
         local options: Options = _options or {}
         local path = Interface.Parent.Path .. "/Profiles:" .. id
         local name = Vanta.State(path .. ":Name", "")
         local selected = Vanta.State(path .. ":Selected", "")
+        local scope = Vanta.State(path .. ":Scope", "Global")
         local json = Vanta.State(path .. ":JSON", "")
         local ready = Vanta.State(path .. ":Ready", false)
 
@@ -4503,6 +4663,13 @@ do
                 Save = false,
             })
             local key = selected:Get()
+            local mode = scope:Get()
+            local global = mode == "Global"
+            local account = Vanta.State(path .. ":Target:" .. mode, Utilities.Account(mode))
+            local value = account:Get()
+            local target = if global then "all accounts" else `{mode}: {value}`
+            local assigned = Config.GetAutoload(mode, value)
+            local available = global or value:find("%S") ~= nil
             Vanta.Row("Actions", 4, function(): ()
                 local disabled = key == ""
                 if Vanta.Button("Load", { Text = "Load", Disabled = disabled }).Clicked then
@@ -4511,9 +4678,21 @@ do
                     end)
                 end
                 if Vanta.Button("Overwrite", { Text = "Overwrite", Disabled = disabled }).Clicked then
-                    confirm("Overwrite Config", `Replace "{key}" with your current settings?`, function(): (boolean, string?)
-                        return Config.Save(key, true)
-                    end, true)
+                    Vanta.Dialog({
+                        Title = "Overwrite Config",
+                        Description = `Replace "{key}" for everyone using this profile?`
+                            .. (if available then ` You can also set it as autoload for {target}.` else ""),
+                        Width = 460,
+                        Buttons = if available then { "Cancel", "Profile Only", "Save & Assign" } else { "Cancel", "Profile Only" },
+                        Danger = true,
+                        Submit = function(choice: string): ()
+                            if choice == "Save & Assign" then
+                                report("Overwrite Config", Config.Save(key, true, mode, value))
+                            elseif choice == "Profile Only" then
+                                report("Overwrite Config", Config.Save(key, true))
+                            end
+                        end,
+                    })
                 end
                 if Vanta.Button("Delete", { Text = "Delete", Disabled = disabled, Danger = true }).Clicked then
                     confirm("Delete Config", `Permanently delete "{key}"?`, function(): (boolean, string?)
@@ -4524,19 +4703,31 @@ do
                     report("Refresh List", Config.Refresh())
                 end
             end)
+            Vanta.Separator("StartupLine")
+            local username = Utilities.Account("Username")
+            local current = if Config.Autoload == "" then "None" else `{Config.Autoload} ({Config.AutoloadMode})`
+            Vanta.Label("Auto", { Text = `Auto Load for @{username}: {current}`, Bold = true, Wrap = true })
+            Vanta.Row("Scope", if global then 1 else 2, function(): ()
+                Vanta.Dropdown("Mode", { Items = Modes, State = scope, Save = false })
+                if not global then
+                    Vanta.Input(mode, { Placeholder = mode, State = account, Save = false })
+                end
+            end, { Breakpoint = 340 })
+            local profile = if assigned == "" then "None" else assigned
+            Vanta.Description("Assignment", `Assigned to {target}: {profile}`)
             Vanta.Row("Startup", 2, function(): ()
-                if Vanta.Button("Set", { Text = "Set as Autoload", Disabled = key == "" }).Clicked then
-                    confirm("Set Autoload", `Load "{key}" automatically on startup?`, function(): (boolean, string?)
-                        return Config.SetAutoload(key)
+                local disabled = key == "" or not available or assigned == key
+                if Vanta.Button("Set", { Text = "Set as Autoload", Disabled = disabled }).Clicked then
+                    confirm("Set Autoload", `Load "{key}" on startup for {target}?`, function(): (boolean, string?)
+                        return Config.SetAutoload(key, mode, value)
                     end)
                 end
-                if Vanta.Button("Clear", { Text = "Reset Autoload", Disabled = Config.Autoload == "" }).Clicked then
-                    confirm("Reset Autoload", "Stop loading a profile on startup?", function(): (boolean, string?)
-                        return Config.SetAutoload()
+                if Vanta.Button("Clear", { Text = "Reset Autoload", Disabled = assigned == "" }).Clicked then
+                    confirm("Reset Autoload", `Remove "{assigned}" as autoload for {target}?`, function(): (boolean, string?)
+                        return Config.SetAutoload(nil, mode, value)
                     end)
                 end
             end)
-            Vanta.Description("Auto", "Current autoload: " .. (if Config.Autoload == "" then "None" else Config.Autoload))
             Vanta.Input("Data", { State = json, Save = false, Placeholder = "Config JSON", Live = false })
             Vanta.Row("Transfer", 2, function(): ()
                 if Vanta.Button("Import", { Text = "Import JSON", Icon = "upload" }).Clicked then

@@ -270,6 +270,59 @@ do
 end
 --#endregion
 
+--#region Account Autoload
+do
+    local config = Vanta.Config
+    local player = game:GetService("Players").LocalPlayer
+    local options = { Manual = true, MemoryOnly = true, GameName = "Vanta Accounts", Autoload = true }
+    local function expectProfile(name: string, mode: string): ()
+        assert(config.Autoload == name and config.AutoloadMode == mode)
+    end
+    local function draw(): ()
+        Vanta.Window("Accounts", { Loading = false }, function(): ()
+            Vanta.Toggle("Option", { State = Vanta.State("AccountValue", false) })
+        end)
+    end
+    Vanta.Start(draw, options)
+    Vanta.Step()
+    assert(config.Save("Base") and config.SetAutoload("Base"))
+    expectProfile("Base", "Global")
+    assert(config.Save("Shared", false, "DisplayName"))
+    expectProfile("Shared", "DisplayName")
+    assert(config.Save("First", false, "Username", "@" .. player.Name:upper()))
+    expectProfile("First", "Username")
+    assert(config.GetAutoload("Username") == "First")
+    assert(config.SetAutoload("Shared", "Username", "OtherTestUser2"))
+    assert(config.SetAutoload("Base", "Username", "OtherTestUser3"))
+    assert(config.SetAutoload("Base", "UserId", player.UserId))
+    assert(not config.Save("First", true, "UserId", "abc"))
+    assert(not config.SetAutoload("Missing", "Username"))
+    expectProfile("Base", "UserId")
+    Vanta.State("AccountValue", false):Set(true)
+    assert(config.Save("First", true, "UserId"))
+    expectProfile("First", "UserId")
+    assert(#config.Names == 3)
+    assert(config.Save("First", true) and config.GetAutoload("UserId") == "First")
+    Vanta.Start(draw, options)
+    Vanta.Step()
+    assert(Vanta.State("AccountValue", false):Get())
+    assert(config.SetAutoload(nil, "UserId"))
+    expectProfile("First", "Username")
+    assert(config.Delete("First"))
+    expectProfile("Shared", "DisplayName")
+    assert(config.GetAutoload("Username", "OtherTestUser2") == "Shared")
+    assert(config.GetAutoload("Username", "OtherTestUser3") == "Base")
+    assert(config.Delete("Shared"))
+    expectProfile("Base", "Global")
+    assert(config.GetAutoload("Username", "OtherTestUser2") == "")
+    assert(config.SetAutoload())
+    expectProfile("", "")
+    assert(config.GetAutoload("Username", "OtherTestUser3") == "Base")
+    assert(config.Delete("Base") and #config.Names == 0)
+    Vanta.Shutdown()
+end
+--#endregion
+
 --#region Loading
 do
     local function drawDefaults(): ()
@@ -283,6 +336,10 @@ do
         local main = assert(screen:FindFirstChild("Window:Default", true))
         local plain = assert(screen:FindFirstChild("Window:Plain", true))
         assert(main:FindFirstChild("Loading") and main:FindFirstChild("Wave6", true))
+        local intro = assert(main:FindFirstChild("Loading"))
+        local greeting = intro:FindFirstChild("Welcome", true) :: TextLabel
+        assert(greeting.Text == "Welcome to Vanta")
+        assert(not intro:FindFirstChild("Percent", true) and not intro:FindFirstChild("Track", true))
         local bolt = assert(main:FindFirstChild("Bolt", true))
         local arc = assert(bolt:FindFirstChild("Arc5")) :: Path2D
         local count = #arc:GetControlPoints()
@@ -291,7 +348,7 @@ do
         Vanta.Shutdown()
     end)
 
-    local loader = Vanta.CreateLoading({ TotalSteps = 5, CurrentStep = 2 })
+    local loader = Vanta.CreateLoading({ TotalSteps = 5, CurrentStep = 2, WelcomeText = "Welcome back" })
     assert(loader.Progress == 0.4)
     loader:SetTotalSteps(8)
     assert(loader.Progress == 0.25)
@@ -303,6 +360,16 @@ do
     assert(loader.Progress == 0.42 and loader.Status == "Preparing Interface" and loader.Description == "Loading icons")
     loader:Finish()
     assert(loader.Progress == 1)
+
+    Vanta.Style({ Animate = true }, function(): ()
+        local screen = Vanta.Start(function(): ()
+            Vanta.Window("Greeting", { Loading = loader }, function(): () end)
+        end, { Manual = true })
+        Vanta.Step()
+        local greeting = screen:FindFirstChild("Welcome", true) :: TextLabel
+        assert(greeting.Text == "Welcome back" and not screen:FindFirstChild("Percent", true))
+        Vanta.Shutdown()
+    end)
 
     local progress = 0.42
     local requested = true
@@ -326,6 +393,7 @@ do
         local percent = assert(card:FindFirstChild("Percent", true)) :: TextLabel
         local shell = assert(window:FindFirstChild("Shell", true)) :: Frame
         assert(percent.Text == "42%" and not window.Interactable and not shell.Visible)
+        assert(card:FindFirstChild("Track", true) and not card:FindFirstChild("Welcome", true))
         local sweep = assert(shell:FindFirstChild("Sweep", true))
         assert(sweep:FindFirstChild("Wave2") and not sweep:FindFirstChild("Wave3"))
         requested = false
